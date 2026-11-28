@@ -5,6 +5,7 @@ import { responseHasB20Error } from "@/lib/launchpad/baseStocks";
 import { CHAINS, DEFAULT_CHAIN, isChainKey } from "@/lib/chainPublic";
 import { takeToken } from "@/lib/rateLimit";
 import { upstreamStatus } from "@/lib/rpc-proxy";
+import { bridgeFundingUpstream } from "@/lib/bridge/rpc";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -62,9 +63,10 @@ function safeJson(text: string): unknown {
 export async function POST(req: Request) {
   const c = new URL(req.url).searchParams.get("chain") ?? DEFAULT_CHAIN;
   // every chain: the same read allowlist and per-IP bucket, its own upstream (the keyed *_RPC_URL, else the chain's
-  // official public node) so browsers never hit a public RPC directly and the API key stays server-side
-  if (!isChainKey(c)) return NextResponse.json({ error: "bad chain" }, { status: 400 });
-  const upstream = rpcUrl(c) ?? CHAINS[c].rpcUrls.default.http[0];
+  // official public node) so browsers never hit a public RPC directly and the API key stays server-side. The bridge's
+  // funding networks (ethereum, arbitrum, optimism) are read here too: balances, allowances and gas before a deposit.
+  const upstream = isChainKey(c) ? (rpcUrl(c) ?? CHAINS[c].rpcUrls.default.http[0]) : bridgeFundingUpstream(c);
+  if (upstream === null) return NextResponse.json({ error: "bad chain" }, { status: 400 });
   if (!upstream) return NextResponse.json({ error: "rpc unconfigured" }, { status: 503 });
   const ip = clientIp(req);
   if (!takeToken(ip, BUCKET_CAP, BUCKET_REFILL_PER_S)) return NextResponse.json({ error: "rate limited" }, { status: 429, headers: { "retry-after": "2" } });
