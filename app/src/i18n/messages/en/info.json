@@ -6,7 +6,7 @@
     },
     "eyebrow": "The protocol, explained",
     "title": "How it works",
-    "description": "One transaction on Base, Robinhood Chain or Arc. Your token, a market, and a permanently locked liquidity position. You only pay gas.",
+    "description": "One transaction on Base, Robinhood Chain, Arc or Elysium. Your token, a market, and a permanently locked liquidity position. You only pay gas.",
     "verify": "Verify the contracts",
     "onThisPage": "On this page",
     "inThisGuide": "In this guide",
@@ -32,7 +32,7 @@
         },
         "market": {
           "title": "A market opens",
-          "description": "A Uniswap v4 pool pairs your token with ETH, USDG on Robinhood Chain, a tokenized stock (Coinbase stocks on Base, Robinhood Stock Tokens on Robinhood Chain), or USDC on Arc. No hook. The pool starts at the market cap you pick.",
+          "description": "A Uniswap v4 pool pairs your token with ETH, USDG on Robinhood Chain, a tokenized stock (Coinbase stocks on Base, Robinhood Stock Tokens on Robinhood Chain), USDC on Arc, or HYPE or USDC on Elysium. No hook. The pool starts at the market cap you pick.",
           "label": "Uniswap pool"
         },
         "lock": {
@@ -95,8 +95,9 @@
       "intro": "Points measure reputation on openlaunch. They have no cash value, are not a token and not a promise of one, cannot be transferred or sold, and the rules can change between seasons. Wallets that game the system lose their points. Everything is computed from the chain every hour; the rules below are the whole of it.",
       "realBuyer": {
         "question": "What counts as a real buyer?",
-        "who": "A wallet whose first buy of a token was ${minTradeUsd} or more, made after the launch block, the next {sniperBlocks} blocks and the first {sniperSeconds} seconds. The wallet must receive the tokens of that buy itself (a relayer or router that only passed them on is not a buyer). Never the launcher, a fee recipient, a wallet that got the token by transfer from either, or a wallet kept off points. A real holder is a real buyer with ${holderMinUsd} or more (${verifiedHolderMinUsd} for a qualifying profile, below) of that first buy still in the wallet.",
-        "holding": "Holding is judged per buy: whenever tokens leave a wallet (sold, or moved to any other wallet), the most recently received ones go first. So selling a later buy does not touch an earlier one, tokens sent in from another wallet never stand in for a buy, and moving a position out counts the same as selling it. Only tokens priced in a quote we can price count."
+        "who": "A wallet whose first buy of a token was worth ${minTradeUsd} or more when it was made, after the launch block, the next {sniperBlocks} blocks and the first {sniperSeconds} seconds. The wallet must receive the tokens of that buy itself (a relayer or router that only passed them on is not a buyer). Never the launcher, a fee recipient, a wallet that got ${linkMinUsd} or more of the token from either before its first buy, or a wallet kept off points. A real holder is a real buyer with ${holderMinUsd} or more (${verifiedHolderMinUsd} for a qualifying profile, below) of that first buy still in the wallet, valued at the token's steady price (the middle of its last trade price now, 12 hours ago and 24 hours ago, so a last-minute pump or dump moves nothing).",
+        "holding": "Holding is judged per buy: whenever tokens leave a wallet (sold, or moved to any other wallet), the most recently received ones go first. So selling a later buy does not touch an earlier one, tokens sent in from another wallet never stand in for a buy, and moving a position out counts the same as selling it. Only tokens priced in a quote we can price count.",
+        "counted": "Where a rule needs a number of holders, every holder with a qualifying profile counts, and holders without one count up to twice as many as those (at least {unverifiedFree}). The same limit applies to what a creator is paid for holders without a qualifying profile."
       },
       "creators": {
         "question": "How do creators earn?",
@@ -105,12 +106,18 @@
       },
       "traders": {
         "question": "How do traders earn?",
-        "early": "Be one of the first {earlyFirstBuyers} real buyers of a token that now has {earlyHoldersTarget} real holders, with your first buy this season: {early} points, and {earlyStillHolding} more while you still hold half of that first buy.",
-        "hold": "Every token you first buy this season, with a real first buy, and still half-hold a day later (that buy itself, not a later one; a token you already held before the season does not count): {hold} points, up to {holdTokensPerDay} tokens a day. Fees you pay buying other people's tokens with {scoutFeeMinHolders}+ real holders ({scoutFeeMinEligibleHolders}+ of them qualifying), for each buy still at least half held: {scoutFeePointsPerUsd} points per $1, up to {scoutFeeCapPerDay} a day. Trades under ${minTradeUsd} earn nothing."
+        "early": "Be one of the first {earlyFirstBuyers} real buyers of a token that now has {earlyHoldersTarget} counted holders, with your first buy this season: {early} points, and {earlyStillHolding} more while you still hold half of that first buy.",
+        "hold": "Every token with {holdMinHolders}+ counted holders that you first buy this season, with a real first buy, and still half-hold a day later (that buy itself, not a later one; a token you already held before the season does not count): {hold} points, up to {holdTokensPerDay} tokens a day. Fees you pay buying other people's tokens with {scoutFeeMinHolders}+ counted holders (which takes at least {scoutFeeMinEligibleHolders} with a qualifying profile), for each buy still at least half held: {scoutFeePointsPerUsd} points per $1, up to {scoutFeeCapPerDay} a day. Trades under ${minTradeUsd} earn nothing."
       },
       "board": {
         "question": "Who appears on the leaderboard?",
         "answer": "Profiles verified with one post on X from an account at least {eligibleMinAgeDays} days old with {eligibleMinFollowers} or more followers. Everyone else can see the points waiting for them on their dashboard; while the season runs, they unlock for the whole season so far with the next points update after the profile qualifies (points update about every hour). The post itself earns nothing."
+      },
+      "bonuses": {
+        "title": "Trading bonuses",
+        "season": "This season adds <link>trading bonuses</link> for trades in the app and creator volume milestones.",
+        "trading": "The leaderboard shows which seasons offer these bonuses. Each season keeps the rules it started with. A qualifying buy on openlaunch earns {appFeePointsPerUsd} points per $1 of fees instead of {scoutFeePointsPerUsd}. If you sell in the app, the portion you bought this season at least a week earlier earns {sellFeePointsPerUsd} points per $1 of fees. Other buys earn up to {scoutFeeCapPerDay} points per day, and in-app trades can bring that total to {scoutFeeCapPerDayApp}. Once you have held at least half a buy for a week, you and the creator keep its fee points after you sell.",
+        "milestones": "Creator volume milestones count trades of at least ${minTradeUsd} this season where capital was at risk. Buys count while still held or once held a week. Sells count for amounts bought at least a week earlier. A buy sold straight back earns nothing. Across all your tokens, each trader contributes up to ${volumeTraderCapUsd} a day, or ${volumeUnverifiedTraderCapUsd} without a qualifying profile. For a token you did not dump with at least {volumeMinHolders} counted holders, reaching {tierAmounts} in eligible volume with {tierTraders} distinct qualifying traders respectively earns {tierPoints} points, for a total of {totalPoints}."
       }
     },
     "know": {
@@ -167,11 +174,11 @@
   "about": {
     "meta": {
       "title": "About {brand}",
-      "description": "{brand} is a free, open-source token launchpad on Base, Robinhood Chain and Arc. What it does, who builds it, and which channels are official."
+      "description": "{brand} is a free, open-source token launchpad on Base, Robinhood Chain, Arc and Elysium. What it does, who builds it, and which channels are official."
     },
     "eyebrow": "About",
     "title": "What {brand} is",
-    "description": "{brand} is a free, open-source token launchpad. One transaction deploys a fixed-supply ERC-20, opens a Uniswap v4 pool at the market cap you pick and locks 100% of the supply as liquidity, forever. It runs on Base, Robinhood Chain and Arc.",
+    "description": "{brand} is a free, open-source token launchpad. One transaction deploys a fixed-supply ERC-20, opens a Uniswap v4 pool at the market cap you pick and locks 100% of the supply as liquidity, forever. It runs on Base, Robinhood Chain, Arc and Elysium.",
     "howItWorks": "How it works",
     "different": {
       "heading": "What makes {brand} different",
@@ -257,7 +264,7 @@
       "exampleTitle": "Launch on Base",
       "exampleNote": "Example only. Replace the wallet placeholder and review the parameters before sending a transaction. Never share your private key.",
       "parameters": "Parameters, without the guesswork",
-      "quote": "ETH uses address zero. For USDG on Robinhood Chain use <code>{usdg}</code>. TWIG (<code>{twig}</code>, Base) and GITLAWB (<code>{gitlawbBase}</code> on Base, <code>{gitlawbRobinhood}</code> on Robinhood Chain) are still recognised, badged and priced. No form offers them now. GITLAWB left the Base form when TWIG took its place; then TWIG left the Base form and GITLAWB the Robinhood Chain form, ahead of the planned token migration. For any ERC-20 quote call <code>findSalt(...)</code> first so the token address sorts above the quote.",
+      "quote": "The native asset (ETH, or HYPE on Elysium) uses address zero. For USDG on Robinhood Chain use <code>{usdg}</code>. For USDC on Elysium use <code>{usdcElysium}</code>. TWIG (<code>{twig}</code>, Base) and GITLAWB (<code>{gitlawbBase}</code> on Base, <code>{gitlawbRobinhood}</code> on Robinhood Chain) are still recognised, badged and priced. No form offers them now. GITLAWB left the Base form when TWIG took its place; then TWIG left the Base form and GITLAWB the Robinhood Chain form, ahead of the planned token migration. For any ERC-20 quote call <code>findSalt(...)</code> first so the token address sorts above the quote.",
       "supply": "<code>0</code> means the default <code>1B</code> supply.",
       "startTick": "Sets the opening market cap. A multiple of <code>200</code>; <code>184200 ≈ 10 ETH</code> FDV for <code>1B</code> supply.",
       "lpFee": "In pips: <code>0</code>, <code>10000 = 1%</code>, or <code>30000 = 3%</code>.",
@@ -272,7 +279,7 @@
       "subtitle": "JSON endpoints, plus a plain-text agent reference.",
       "publicEndpoints": "Public endpoints",
       "noKey": "No API key",
-      "list": "Browse and sort launches",
+      "list": "Browse and sort launches (add mcap=filtered to hide extreme valuations with little outside trading)",
       "feed": "Latest launches + trades",
       "meta": "Image, description and links",
       "llms": "Machine-readable reference",
@@ -284,7 +291,7 @@
       "subtitle": "Standard pools. Direct contract calls.",
       "swapLabel": "Swap",
       "swapHeading": "Speak Uniswap v4",
-      "swap": "Pools are plain Uniswap v4, with tick spacing <code>200</code> and no hook. The quote can be ETH, TWIG (Base), GITLAWB (Base and Robinhood Chain), USDG (Robinhood Chain), USDC (Arc) or a supported issuer-registry stock token. Get the actual pool key with <code>poolKeyOf(token)</code> on the factory. Swap through the Universal Router with a <code>V4_SWAP</code> command, or any router that speaks v4.",
+      "swap": "Pools are plain Uniswap v4, with tick spacing <code>200</code> and no hook. The quote can be ETH, HYPE (Elysium), TWIG (Base), GITLAWB (Base and Robinhood Chain), USDG (Robinhood Chain), USDC (Arc or Elysium) or a supported issuer-registry stock token. Get the actual pool key with <code>poolKeyOf(token)</code> on the factory. Swap through the Universal Router with a <code>V4_SWAP</code> command, or any router that speaks v4.",
       "collectLabel": "Collect",
       "collectHeading": "Pay out accrued fees",
       "collect": "Anyone may call <code>collect(tokenId)</code> on that chain's locker to pay out accrued fees. Base locker: <code>{locker}</code>. Use the matching chain address above.",
@@ -386,7 +393,13 @@
     "tokens": "Tokens on {chain}",
     "others": "Other chains",
     "alsoOn": "Also on:",
-    "brandOn": "{brand} on {chain}"
+    "brandOn": "{brand} on {chain}",
+    "elysium": {
+      "title": "Free token launchpad on Elysium (HYPE)",
+      "description": "Launch a token on Elysium, the Hyperliquid L2, in one transaction. Quoted in HYPE or USDC, zero platform fee, all supply locked in Uniswap v4 forever.",
+      "heading": "Launch a token on Elysium",
+      "intro": "Elysium is Kinetiq's layer 2 for Hyperliquid, where HYPE is the gas token. A launch here deploys a fixed-supply ERC-20, opens a Uniswap v4 pool on Elysium and locks all of the supply in it, in one transaction."
+    }
   },
   "errors": {
     "pageError": "Page error",

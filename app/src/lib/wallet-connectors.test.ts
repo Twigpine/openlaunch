@@ -49,7 +49,7 @@ test("connect errors are explained without leaking raw messages", () => {
   assert.equal(connectErrorMessage(Object.assign(new Error("Request of type 'wallet_requestPermissions' already pending"), { code: -32002 })), "The wallet already has a connection request open. Finish it there, then try again.");
   assert.match(connectErrorMessage(new Error("Popup was blocked")), /Allow pop-ups/);
   assert.match(connectErrorMessage(Object.assign(new Error("Cannot find module '@coinbase/wallet-sdk'"), { code: "MODULE_NOT_FOUND" })), /Reload the page/);
-  assert.match(connectErrorMessage(named("ChainNotConfiguredError", "Chain not configured.")), /Base, Robinhood Chain or Arc/);
+  assert.match(connectErrorMessage(named("ChainNotConfiguredError", "Chain not configured.")), /Base, Robinhood Chain, Arc or Elysium/);
   // every chain the site names, worded as chainList words it
   assert.ok(connectErrorMessage(named("ChainNotConfiguredError")).includes(` ${chainList("or")} `));
 });
@@ -59,7 +59,7 @@ test("in the browser the picker reads in the reader's language, the chains liste
   g.window = {}; // clientTranslator follows the page's language only in a browser
   try {
     setClientLanguage("zh-CN", messagesFor("zh-CN"));
-    assert.match(connectErrorMessage(Object.assign(new Error("Chain not configured."), { name: "ChainNotConfiguredError" })), /请在钱包中切换到 Base、Robinhood Chain 或 Arc。$/);
+    assert.match(connectErrorMessage(Object.assign(new Error("Chain not configured."), { name: "ChainNotConfiguredError" })), /请在钱包中切换到 Base、Robinhood Chain、Arc 或 Elysium。$/);
     assert.equal(connectErrorMessage(Object.assign(new Error("boom"), { code: 4001 })), messagesFor("zh-CN").account.walletPicker.errors.cancelled);
     const [browser, cb] = walletChoices([injected, coinbase], { hasInjectedProvider: true });
     assert.deepEqual([browser.name, browser.hint, cb.name], ["浏览器钱包", "此浏览器中的钱包扩展或应用", "Coinbase Wallet"]);

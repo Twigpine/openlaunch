@@ -158,8 +158,8 @@ test("the two dollar figures explain themselves, and the ≈ note is readable wi
   assert.match(totals, /usdNote \?\? tr\(what, \{ usd: fmtUsd\(v\) \}\)/);
   assert.match(totals, /title=\{usdTitle\(t\.volume_usd, "volumeTitle"\)\}/);
   assert.match(totals, /title=\{usdTitle\(t\.fees_to_creators_usd, "feesTitle"\)\}/, "fees are not volume");
-  assert.equal(en.launch.totals.volumeTitle, "{usd} · quote volume valued at current rates");
-  assert.equal(en.launch.totals.feesTitle, "{usd} · quote-asset fees valued at current rates");
+  assert.equal(en.launch.totals.volumeTitle, "{usd} · quote volume, each valued in USD at the hour it happened (community-pair trades, and any without a recorded value, at today's rate)");
+  assert.equal(en.launch.totals.feesTitle, "{usd} · quote-asset fees, each valued in USD at the hour it happened (community-pair trades, and any without a recorded value, at today's rate)");
   const details = totals.slice(totals.indexOf("<details"));
   assert.match(details, /\{usdNote \? <p className="[^"]*text-\[11px\][^"]*">≈ \{usdNote\}<\/p> : null\}/);
 });

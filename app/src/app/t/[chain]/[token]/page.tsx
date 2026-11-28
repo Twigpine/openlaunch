@@ -61,7 +61,7 @@ import type { ProofKey } from "@/lib/launchpad/proof";
 import { getLocale, getTranslations } from "@/i18n/server";
 
 /** Where GITLAWB lives, as said beside a GITLAWB-quoted pool: the message token.page.aboutTab.gitlawb.<variant>. */
-const GITLAWB_ORIGIN: Record<ChainKey, "base" | "bridged" | "plain"> = { base: "base", robinhood: "bridged", arc: "plain" /* not bridged to Arc */ };
+const GITLAWB_ORIGIN: Record<ChainKey, "base" | "bridged" | "plain"> = { base: "base", robinhood: "bridged", arc: "plain", elysium: "plain" };
 
 export const dynamic = "force-dynamic";
 

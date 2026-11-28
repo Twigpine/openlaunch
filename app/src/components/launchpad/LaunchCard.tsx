@@ -90,6 +90,7 @@ export default function LaunchCard({ l, rank, hl = null, now, pop = false, chip 
             <span className="shrink-0"><span className="sr-only">{t("changeSinceLaunch")} </span><ChangeChip v={l.change_from_launch} /></span>
           </div>
           {facts ? <Activity tier={facts.tier} words={liveWords(l, facts, now)} /> : null}
+          {l.mcap?.classification === "limited-outside-trading" ? <p className="mt-1.5 text-[11px] text-muted" title={t("list.mcapDescription")}>{t("card.limitedOutsideTrading")}</p> : null}
         </div>
         {/* buys against sells, flush with the bottom edge; no trades draws an empty track, never an even split */}
         <div className="mt-auto flex h-[3px] shrink-0 gap-px" title={trades ? t("buysSells", { buys: l.buys.toLocaleString("en-US"), sells: l.sells.toLocaleString("en-US") }) : t("noTrades")}>

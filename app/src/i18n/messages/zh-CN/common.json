@@ -11,7 +11,7 @@
     "ago": "{time}前"
   },
   "site": {
-    "title": "openlaunch：Base、Robinhood 和 Arc 上的免费代币发射台",
-    "description": "在 Base、Robinhood Chain 或 Arc 上一笔交易发行代币。0 平台费，开源，100% 的供应量作为 Uniswap v4 流动性永久锁定。"
+    "title": "openlaunch：支持四条链的免费代币发射台",
+    "description": "在 Base、Robinhood Chain、Arc 或 Elysium 上一笔交易发行代币。无平台费，代码开源，100% 的供应量永久锁定在 Uniswap v4 中。"
   }
 }

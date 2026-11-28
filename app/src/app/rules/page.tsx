@@ -13,8 +13,8 @@ import LaunchMachine from "@/components/launchpad/LaunchMachine";
 import { ChainLogo } from "@/components/launchpad/ChainLogo";
 import BoostRulesEntry from "@/components/launchpad/BoostRulesEntry";
 import { boostEnabled } from "@/lib/launchpad/boostServer";
-import { RULES } from "@/lib/points/score";
-import { getTranslations } from "@/i18n/server";
+import { RULES_V1, RULES_V2, eligibleNeededFor } from "@/lib/points/score";
+import { getLocale, getTranslations } from "@/i18n/server";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("info");
@@ -52,6 +52,10 @@ const VERIFIERS: Record<(typeof CHAIN_KEYS)[number], { name: string; url: (addr:
     { name: "Arc Explorer", url: (a) => `https://explorer.arc.io/address/${a}?tab=contract` },
     { name: "Sourcify", url: (a) => `https://repo.sourcify.dev/5042/${a}` },
   ],
+  // Sourcify lists only Elysium's testnet (99801) so far: add repo.sourcify.dev/99901 once it verifies mainnet
+  elysium: [
+    { name: "Elysium Explorer", url: (a) => explorerAddress("elysium", a) },
+  ],
 };
 
 /** The rules: launching, fees, posting, and how Season points are earned (no cash value, not a token). */
@@ -59,7 +63,30 @@ export default async function RulesPage() {
   const t = await getTranslations("info");
   const tc = await getTranslations("common");
   // the numbers the points rules quote, under the names their messages use
-  const points = { ...RULES, sniperSeconds: RULES.sniperMs / 1000 };
+  const points = {
+    ...RULES_V1,
+    sniperSeconds: RULES_V1.sniperMs / 1000,
+    scoutFeeMinEligibleHolders: Math.max(RULES_V1.scoutFeeMinEligibleHolders, eligibleNeededFor(RULES_V1.scoutFeeMinHolders)),
+  };
+  const bonus = RULES_V2.bonus!;
+  const locale = await getLocale();
+  const numbers = new Intl.NumberFormat(locale);
+  const tierList = (values: string[]) => values.join(locale === "zh-CN" ? "、" : ", ");
+  const bonusValues = {
+    minTradeUsd: points.minTradeUsd,
+    scoutFeePointsPerUsd: points.scoutFeePointsPerUsd,
+    scoutFeeCapPerDay: points.scoutFeeCapPerDay,
+    appFeePointsPerUsd: bonus.appFeePointsPerUsd,
+    sellFeePointsPerUsd: bonus.sellFeePointsPerUsd,
+    scoutFeeCapPerDayApp: bonus.scoutFeeCapPerDayApp,
+    volumeTraderCapUsd: numbers.format(bonus.volumeTraderCapUsd),
+    volumeUnverifiedTraderCapUsd: numbers.format(bonus.volumeUnverifiedTraderCapUsd),
+    volumeMinHolders: bonus.volumeMinHolders,
+    tierAmounts: tierList(bonus.volumeTiers.map((tier) => "$" + numbers.format(tier.usd))),
+    tierTraders: tierList(bonus.volumeTiers.map((tier) => numbers.format(tier.traders))),
+    tierPoints: tierList(bonus.volumeTiers.map((tier) => numbers.format(tier.pts))),
+    totalPoints: numbers.format(bonus.volumeTiers.reduce((sum, tier) => sum + tier.pts, 0)),
+  };
   return (
     <main className={`${shell.page} ${styles.guide}`}>
       <SectionIntro eyebrow={t("rules.eyebrow")} icon={<BookOpen />} title={t("rules.title")} description={t("rules.description")}>
@@ -126,9 +153,10 @@ export default async function RulesPage() {
             <div className={styles.sectionHeading}><div><p className={styles.eyebrow}><Trophy size={14} aria-hidden="true" />{t("rules.contents.points")}</p><h2 id="points-heading">{t("rules.points.headingTop")}<br />{t("rules.points.headingBottom")}</h2></div><Link href="/leaderboard" className={shell.textLink}>{t("rules.points.leaderboard")} <ArrowRight size={14} aria-hidden="true" /></Link></div>
             <p className={styles.riskIntro}>{t("rules.points.intro")}</p>
             <div className={styles.questions}>
-              <details open><summary>{t("rules.points.realBuyer.question")}<ChevronDown size={17} aria-hidden="true" /></summary><div><p>{t("rules.points.realBuyer.who", points)}</p><p>{t("rules.points.realBuyer.holding")}</p></div></details>
+              <details open><summary>{t("rules.points.realBuyer.question")}<ChevronDown size={17} aria-hidden="true" /></summary><div><p>{t("rules.points.realBuyer.who", points)}</p><p>{t("rules.points.realBuyer.counted", points)}</p><p>{t("rules.points.realBuyer.holding")}</p></div></details>
               <details open><summary>{t("rules.points.creators.question")}<ChevronDown size={17} aria-hidden="true" /></summary><div><p>{t("rules.points.creators.holders", points)}</p><p>{t("rules.points.creators.fees", points)}</p></div></details>
               <details open><summary>{t("rules.points.traders.question")}<ChevronDown size={17} aria-hidden="true" /></summary><div><p>{t("rules.points.traders.early", points)}</p><p>{t("rules.points.traders.hold", points)}</p></div></details>
+              <details open id="bonuses"><summary>{t("rules.points.bonuses.title")}<ChevronDown size={17} aria-hidden="true" /></summary><div><p>{t("rules.points.bonuses.trading", bonusValues)}</p><p>{t("rules.points.bonuses.milestones", bonusValues)}</p></div></details>
               <details open><summary>{t("rules.points.board.question")}<ChevronDown size={17} aria-hidden="true" /></summary><div><p>{t("rules.points.board.answer", points)}</p></div></details>
             </div>
           </section>

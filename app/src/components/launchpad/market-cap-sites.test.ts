@@ -3,9 +3,18 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { en, messagesFor } from "../../i18n/messages/index.ts";
 import { NO_USD_PRICE, capDisplay } from "../../lib/launchpad/market-cap.ts";
+import { MCAP_FILTER_DESCRIPTION } from "../../lib/launchpad/mcap-policy.ts";
 
 /** Every market-cap site renders the dollar-first display and never drops the "no USD price" mark (CodeRabbit, PR #27). */
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
+
+test("the localized market-cap filter keeps the published thresholds and exclusions", () => {
+  assert.equal(en.market.list.mcapDescription, MCAP_FILTER_DESCRIPTION);
+  const zh = messagesFor("zh-CN").market.list.mcapDescription;
+  for (const term of ["1,000 万美元", "0.1%", "3 个钱包", "1 美元", "创建者", "随后 3 个区块"]) {
+    assert.ok(zh.includes(term), term);
+  }
+});
 
 test("the market list words the mark in the reader's language and keeps it on an unpriced cap", () => {
   const row = read("./LaunchRow.tsx");

@@ -1,8 +1,8 @@
 {
-  "chip": "在 Base、Robinhood Chain 和 Arc 上免费发行",
+  "chip": "在 Base、Robinhood Chain、Arc 和 Elysium 上免费发行",
   "headlineTop": "发行代币。",
   "headlineBottom": "我们<brand>分文不取。</brand>",
-  "copy": "<link>openlaunch</link> 是 Base、Robinhood Chain 和 Arc 上免费、开源的发射台。一笔交易，一步到位：你的代币、一个 Uniswap v4 资金池，以及一个永久锁定的流动性仓位。发行时，100% 的供应量都会注入资金池。你只需支付 Gas。",
+  "copy": "<link>openlaunch</link> 是 Base、Robinhood Chain、Arc 和 Elysium 上免费、开源的发射台。一笔交易，一步到位：你的代币、一个 Uniswap v4 资金池，以及一个永久锁定的流动性仓位。发行时，100% 的供应量都会注入资金池。你只需支付 Gas。",
   "howItWorks": "运作方式",
   "seeHowItWorks": "了解运作方式",
   "proofs": {

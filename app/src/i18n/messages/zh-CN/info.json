@@ -6,7 +6,7 @@
     },
     "eyebrow": "协议详解",
     "title": "运作方式",
-    "description": "在 Base、Robinhood Chain 或 Arc 上只需一笔交易：你的代币、一个市场，以及一个永久锁定的流动性仓位。你只需支付 Gas。",
+    "description": "在 Base、Robinhood Chain、Arc 或 Elysium 上只需一笔交易：你的代币、一个市场，以及一个永久锁定的流动性仓位。你只需支付 Gas。",
     "verify": "验证合约",
     "onThisPage": "本页目录",
     "inThisGuide": "本指南内容",
@@ -32,7 +32,7 @@
         },
         "market": {
           "title": "市场开启",
-          "description": "一个 Uniswap v4 资金池把你的代币与以下资产之一配对：ETH、Robinhood Chain 上的 USDG、一种代币化股票（Base 上的 Coinbase 股票，Robinhood Chain 上的 Robinhood Stock Tokens），或 Arc 上的 USDC。不使用 Hook。资金池从你选定的市值起步。",
+          "description": "一个 Uniswap v4 资金池把你的代币与以下资产之一配对：ETH、Robinhood Chain 上的 USDG、一种代币化股票（Base 上的 Coinbase 股票，Robinhood Chain 上的 Robinhood Stock Tokens）、Arc 上的 USDC，或 Elysium 上的 HYPE 或 USDC。不使用 Hook。资金池从你选定的市值起步。",
           "label": "Uniswap 资金池"
         },
         "lock": {
@@ -95,8 +95,9 @@
       "intro": "积分衡量的是在 openlaunch 上的声誉。积分没有现金价值，不是代币，也不是对代币的承诺，不能转让或出售，规则也可能在赛季之间变化。钻系统空子的钱包会失去积分。一切都每小时根据链上数据计算一次；以下规则就是全部内容。",
       "realBuyer": {
         "question": "什么算真实买家？",
-        "who": "某个钱包对某个代币的首次买入不低于 ${minTradeUsd}，并且发生在发行区块、随后的 {sniperBlocks} 个区块和最初的 {sniperSeconds} 秒之后。这笔买入的代币必须由该钱包自己接收（只负责转交代币的中继器或路由器不算买家）。发行者、手续费接收方、通过转账从二者获得该代币的钱包，以及被排除在积分之外的钱包，永远不算。真实持有人是指：钱包里仍留有那次首次买入中价值至少 ${holderMinUsd}（资料符合条件的为 ${verifiedHolderMinUsd}，见下文）代币的真实买家。",
-        "holding": "持有按每笔买入分别判断：每当代币离开钱包（卖出，或转到任何其他钱包），最近收到的代币先离开。因此，卖出较晚的一笔买入不会影响较早的一笔；从其他钱包转入的代币永远不能顶替一笔买入；把仓位转出与卖出同等对待。只有计价资产能被我们定价的代币才计入。"
+        "who": "钱包须在发行区块、其后的 {sniperBlocks} 个区块以及最初 {sniperSeconds} 秒都过去后首次买入该代币，且买入时价值至少为 ${minTradeUsd}。代币必须由该钱包实际收到，仅转发代币的中继或路由器不算买家。发行者、手续费受益人、首次买入前从这两者中任何一方收到过价值至少 ${linkMinUsd} 的该代币的钱包，以及被排除在积分计划之外的钱包，均不计入。真实持有人须是真实买家，且首次买入的代币仍持有至少 ${holderMinUsd}（资料符合以下条件时为 ${verifiedHolderMinUsd}）。持仓按平稳价格估值，即取当前、12 小时前和 24 小时前最后成交价的中位数，以免最后一刻的价格波动左右结果。",
+        "holding": "持有按每笔买入分别判断：每当代币离开钱包（卖出，或转到任何其他钱包），最近收到的代币先离开。因此，卖出较晚的一笔买入不会影响较早的一笔；从其他钱包转入的代币永远不能顶替一笔买入；把仓位转出与卖出同等对待。只有计价资产能被我们定价的代币才计入。",
+        "counted": "需要计算持有人人数时，资料符合条件的持有人全部计入。未达条件的持有人最多按前者人数的两倍计入，名额下限为 {unverifiedFree} 人。为创建者计算未达条件持有人所带来的积分时，也使用同一上限。"
       },
       "creators": {
         "question": "创建者如何赚取积分？",
@@ -105,12 +106,18 @@
       },
       "traders": {
         "question": "交易者如何赚取积分？",
-        "early": "成为某个代币最早的 {earlyFirstBuyers} 位真实买家之一，该代币现在已有 {earlyHoldersTarget} 位真实持有人，且你的首次买入发生在本赛季：可得 {early} 积分；只要你仍持有那次首次买入的一半，再得 {earlyStillHolding} 积分。",
-        "hold": "本赛季你首次买入的每个代币，只要首次买入是真实买入，且一天后仍持有一半（指那笔买入本身，而不是之后的买入；赛季开始前已持有的代币不算）：可得 {hold} 积分，每天最多 {holdTokensPerDay} 个代币。你买入他人代币时支付的手续费，若该代币有 {scoutFeeMinHolders}+ 位真实持有人（其中 {scoutFeeMinEligibleHolders}+ 位资料符合条件），每笔仍至少持有一半的买入：每 $1 可得 {scoutFeePointsPerUsd} 积分，每天最多 {scoutFeeCapPerDay} 积分。低于 ${minTradeUsd} 的交易不得分。"
+        "early": "在本赛季首次买入某个代币，且是最早的 {earlyFirstBuyers} 位真实买家之一，当该代币达到 {earlyHoldersTarget} 位计入的持有人时，可得 {early} 积分。只要仍持有首次买入量的一半，还能多得 {earlyStillHolding} 积分。",
+        "hold": "每个代币须有至少 {holdMinHolders} 位计入的持有人。若你在本赛季首次真实买入该代币，且一天后仍至少持有该笔买入量的一半，每个代币可得 {hold} 积分，每天最多计 {holdTokensPerDay} 个。之后买入的数量不计入这笔持仓，赛季开始前已持有的代币也不计入。买入他人代币时，该代币须有至少 {scoutFeeMinHolders} 位计入的持有人，其中至少 {scoutFeeMinEligibleHolders} 位资料符合条件。每笔仍至少持有一半的买入，每支付 $1 手续费可得 {scoutFeePointsPerUsd} 积分，每天最多 {scoutFeeCapPerDay} 积分。低于 ${minTradeUsd} 的交易不得分。"
       },
       "board": {
         "question": "谁会出现在排行榜上？",
         "answer": "通过 X 上的一条帖子完成验证的资料，且该 X 账号注册至少 {eligibleMinAgeDays} 天、拥有不少于 {eligibleMinFollowers} 位关注者。其他人可以在自己的面板上看到待解锁的积分；赛季进行期间，资料符合条件后，下一次积分更新会解锁本赛季至今的全部积分（积分大约每小时更新一次）。那条帖子本身不得分。"
+      },
+      "bonuses": {
+        "title": "交易加成",
+        "season": "本赛季设有<link>交易加成</link>，奖励应用内交易和创建者达成的成交量里程碑。",
+        "trading": "提供加成的赛季会在排行榜上标明，每个赛季沿用开始时的规则。在 openlaunch 内完成且满足上述持仓要求的买入，每支付 $1 手续费可得 {appFeePointsPerUsd} 积分，常规买入为 {scoutFeePointsPerUsd} 积分。在应用内卖出时，本赛季买入且已满一周的部分每支付 $1 手续费可得 {sellFeePointsPerUsd} 积分。其他买入每天最多可得 {scoutFeeCapPerDay} 积分，应用内交易可将当天总额提高至 {scoutFeeCapPerDayApp} 积分。若一笔买入至少持有一半满一周，之后卖出时，你和创建者都保留这笔买入产生的手续费积分。",
+        "milestones": "创建者成交量里程碑只统计本赛季金额至少为 ${minTradeUsd}、且资金实际承担风险的交易。买入后仍持有或曾持有满一周的部分可以计入；卖出仅计入至少一周前买入的部分。买入后立即卖出没有贡献。针对你发行的所有代币，每位交易者每天最多贡献 ${volumeTraderCapUsd} 成交量，资料未达条件时为 ${volumeUnverifiedTraderCapUsd}。若你未抛售该代币，且至少有 {volumeMinHolders} 位计入的持有人，符合条件的成交量依次达到 {tierAmounts}，并分别有 {tierTraders} 位资料符合条件的不同交易者参与，即可依次获得 {tierPoints} 积分，合计 {totalPoints} 积分。"
       }
     },
     "know": {
@@ -167,11 +174,11 @@
   "about": {
     "meta": {
       "title": "关于 {brand}",
-      "description": "{brand} 是 Base、Robinhood Chain 和 Arc 上免费、开源的代币发射台。了解它做什么、由谁开发，以及哪些渠道是官方渠道。"
+      "description": "{brand} 是 Base、Robinhood Chain、Arc 和 Elysium 上免费、开源的代币发射台。了解它做什么、由谁开发，以及哪些渠道是官方渠道。"
     },
     "eyebrow": "关于",
     "title": "{brand} 是什么",
-    "description": "{brand} 是一个免费、开源的代币发射台。一笔交易即可部署一个固定供应量的 ERC-20，以你选择的市值开设一个 Uniswap v4 资金池，并将 100% 的供应量作为流动性永久锁定。它运行在 Base、Robinhood Chain 和 Arc 上。",
+    "description": "{brand} 是一个免费、开源的代币发射台。一笔交易即可部署一个固定供应量的 ERC-20，以你选择的市值开设一个 Uniswap v4 资金池，并将 100% 的供应量作为流动性永久锁定。它运行在 Base、Robinhood Chain、Arc 和 Elysium 上。",
     "howItWorks": "运作方式",
     "different": {
       "heading": "{brand} 有何不同",
@@ -257,7 +264,7 @@
       "exampleTitle": "在 Base 上发行",
       "exampleNote": "仅为示例。发送交易前，请替换钱包占位符并检查参数。切勿泄露你的私钥。",
       "parameters": "参数说明，不必猜测",
-      "quote": "ETH 使用零地址。Robinhood Chain 上的 USDG 使用 <code>{usdg}</code>。TWIG（<code>{twig}</code>，Base）和 GITLAWB（Base 上为 <code>{gitlawbBase}</code>，Robinhood Chain 上为 <code>{gitlawbRobinhood}</code>）仍会被识别、显示徽章并定价。现在没有任何表单提供它们。TWIG 取代 GITLAWB 后，GITLAWB 离开了 Base 表单；之后，在计划中的代币迁移之前，TWIG 离开了 Base 表单，GITLAWB 也离开了 Robinhood Chain 表单。任何 ERC-20 计价资产都要先调用 <code>findSalt(...)</code>，让代币地址排在计价资产之上。",
+      "quote": "原生资产（ETH，或 Elysium 上的 HYPE）使用零地址。Robinhood Chain 上的 USDG 使用 <code>{usdg}</code>。Elysium 上的 USDC 使用 <code>{usdcElysium}</code>。TWIG（<code>{twig}</code>，Base）和 GITLAWB（Base 上为 <code>{gitlawbBase}</code>，Robinhood Chain 上为 <code>{gitlawbRobinhood}</code>）仍会被识别、显示徽章并定价。现在没有任何表单提供它们。TWIG 取代 GITLAWB 后，GITLAWB 离开了 Base 表单；之后，在计划中的代币迁移之前，TWIG 离开了 Base 表单，GITLAWB 也离开了 Robinhood Chain 表单。任何 ERC-20 计价资产都要先调用 <code>findSalt(...)</code>，让代币地址排在计价资产之上。",
       "supply": "<code>0</code> 表示使用默认的 <code>1B</code> 供应量。",
       "startTick": "设置开盘市值。取值为 <code>200</code> 的倍数；对于 <code>1B</code> 供应量，<code>184200 ≈ 10 ETH</code> FDV。",
       "lpFee": "单位为 pips：<code>0</code>、<code>10000 = 1%</code> 或 <code>30000 = 3%</code>。",
@@ -272,7 +279,7 @@
       "subtitle": "JSON 端点，外加一份纯文本的智能体参考。",
       "publicEndpoints": "公开端点",
       "noKey": "无需 API 密钥",
-      "list": "浏览和排序发行",
+      "list": "浏览发行的代币并排序（添加 mcap=filtered 可隐藏外部交易很少、估值极高的代币）",
       "feed": "最新发行 + 交易",
       "meta": "图片、简介和链接",
       "llms": "机器可读的参考",
@@ -284,7 +291,7 @@
       "subtitle": "标准资金池。直接调用合约。",
       "swapLabel": "兑换",
       "swapHeading": "使用 Uniswap v4",
-      "swap": "资金池是普通的 Uniswap v4 资金池，tick 间距为 <code>200</code>，不使用 Hook。计价资产可以是 ETH、TWIG（Base）、GITLAWB（Base 和 Robinhood Chain）、USDG（Robinhood Chain）、USDC（Arc），或受支持的发行方登记股票代币。在工厂合约上通过 <code>poolKeyOf(token)</code> 获取实际的 pool key。通过 Universal Router 使用 <code>V4_SWAP</code> 命令兑换，或使用任何支持 v4 的路由器。",
+      "swap": "资金池是普通的 Uniswap v4 资金池，tick 间距为 <code>200</code>，不使用 Hook。计价资产可以是 ETH、HYPE（Elysium）、TWIG（Base）、GITLAWB（Base 和 Robinhood Chain）、USDG（Robinhood Chain）、USDC（Arc 或 Elysium），或受支持的发行方登记股票代币。在工厂合约上通过 <code>poolKeyOf(token)</code> 获取实际的 pool key。通过 Universal Router 使用 <code>V4_SWAP</code> 命令兑换，或使用任何支持 v4 的路由器。",
       "collectLabel": "领取",
       "collectHeading": "支付累积的手续费",
       "collect": "任何人都可以在对应链的锁仓合约上调用 <code>collect(tokenId)</code> 来支付累积的手续费。Base 锁仓合约：<code>{locker}</code>。其他链请使用上方对应的地址。",
@@ -386,7 +393,13 @@
     "tokens": "{chain} 上的代币",
     "others": "其他链",
     "alsoOn": "另见：",
-    "brandOn": "{chain} 上的 {brand}"
+    "brandOn": "{chain} 上的 {brand}",
+    "elysium": {
+      "title": "Elysium 上的免费代币发射台（HYPE）",
+      "description": "一笔交易即可在 Hyperliquid 的二层网络 Elysium 上发行代币。以 HYPE 或 USDC 计价，零平台费，全部供应量作为 Uniswap v4 流动性永久锁定。",
+      "heading": "在 Elysium 上发行代币",
+      "intro": "Elysium 是 Kinetiq 为 Hyperliquid 构建的二层网络，以 HYPE 作为 Gas 代币。在这里发行，一笔交易即可部署固定供应量的 ERC-20，在 Elysium 上开设 Uniswap v4 资金池，并将全部供应量锁定在池中。"
+    }
   },
   "errors": {
     "pageError": "页面错误",

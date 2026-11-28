@@ -1,10 +1,10 @@
 {
   "me": {
     "title": "我的面板",
-    "description": "你在 Base、Robinhood Chain 和 Arc 上的发行、手续费、持仓和交易。",
+    "description": "你在 Base、Robinhood Chain、Arc 和 Elysium 上的发行、手续费、持仓和交易。",
     "eyebrow": "我的面板",
     "heading": "为你的下一步准备的空间。",
-    "intro": "你的发行、它们赚取的手续费，以及你交易的一切。一个钱包，通用于 Base、Robinhood Chain 和 Arc。",
+    "intro": "你的发行、它们赚取的手续费，以及你交易的一切。一个钱包，通用于 Base、Robinhood Chain、Arc 和 Elysium。",
     "loading": "正在加载面板"
   },
   "dashboard": {
@@ -87,7 +87,7 @@
       "emptyTitle": "交易记录还是一片空白。",
       "emptyDescription": "你的买入和卖出会列在这里，每笔交易都附有交易链接。",
       "table": "我的交易表格",
-      "caption": "你在 Base、Robinhood Chain 和 Arc 上最新被索引的交易",
+      "caption": "你在 Base、Robinhood Chain、Arc 和 Elysium 上最新被索引的交易",
       "side": "方向",
       "token": "代币 / 链",
       "amount": "金额",
@@ -241,7 +241,10 @@
       "creatorFees": "来自已验证交易者的 {usd} 手续费",
       "early": "{count, plural, other {早期买入 {n} 个代币}}",
       "held": "{n} 个代币持有一天以上",
-      "scoutFees": "已支付 {usd} 手续费"
+      "scoutFees": "已支付 {usd} 手续费",
+      "qualifiedVolume": "符合条件的成交量为 {usd}",
+      "feesWithApp": "已支付 {usd} 手续费（其中 {appUsd} 在应用内支付）",
+      "sellFees": "持有满一周后卖出的手续费为 {usd}"
     }
   },
   "leaderboard": {

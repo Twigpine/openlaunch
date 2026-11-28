@@ -26,8 +26,7 @@ const USD_CHARS = 7;
 export default function LaunchMechanism() {
   const tr = useTranslations("launch.totals");
   const { live, subscribe } = useLive();
-  // The dollar sums are raw quote totals times the price right now, so they drift between polls with no trade, and two
-  // servers with different cached prices make them alternate. Latch: what is shown is replaced only when something
+  // Unpriced events use the current quote price, so these totals can drift between polls without a new trade. Latch: what is shown is replaced only when something
   // happened on-chain (a trade, a launch, a burn: raw amounts with no price in them) or a quote lost or regained its
   // price. The counts still roll on every trade. A poll from an older machine carries no TWIG figure and is no news.
   const [t, setT] = useState(live.totals);

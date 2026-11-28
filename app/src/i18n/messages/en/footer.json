@@ -4,7 +4,7 @@
   "eyebrow": "Open to your next idea",
   "headingTop": "Make it yours.",
   "headingBottom": "Keep it open.",
-  "descriptionTop": "Launch on Base, Robinhood Chain or Arc.",
+  "descriptionTop": "Launch on Base, Robinhood Chain, Arc or Elysium.",
   "descriptionBottom": "No platform cut. You only pay gas.",
   "explore": "Explore",
   "build": "Build & connect",
@@ -30,5 +30,6 @@
   "home": "{domain} home",
   "credit": "Open source. Open participation. Charts by <link>TradingView</link>.",
   "license": "MIT licensed",
-  "backTop": "Back to top"
+  "backTop": "Back to top",
+  "releaseNotes": "Release notes for version {version}"
 }

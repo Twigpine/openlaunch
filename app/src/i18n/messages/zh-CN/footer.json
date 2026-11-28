@@ -4,7 +4,7 @@
   "eyebrow": "迎接你的下一个创意",
   "headingTop": "让它属于你。",
   "headingBottom": "让它保持开放。",
-  "descriptionTop": "在 Base、Robinhood Chain 或 Arc 上发行。",
+  "descriptionTop": "在 Base、Robinhood Chain、Arc 或 Elysium 上发行。",
   "descriptionBottom": "平台不抽成，你只需支付 Gas。",
   "explore": "探索",
   "build": "开发与社区",
@@ -30,5 +30,6 @@
   "home": "{domain} 首页",
   "credit": "开源，开放参与。图表由 <link>TradingView</link> 提供。",
   "license": "MIT 许可证",
-  "backTop": "返回顶部"
+  "backTop": "返回顶部",
+  "releaseNotes": "{version} 版本更新说明"
 }

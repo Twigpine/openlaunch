@@ -12,6 +12,12 @@
     "introWatchlist": "The tokens you starred, and what changed since you last looked.",
     "introLive": "Tokens with buyers first. Every launch stays in New.",
     "introAll": "Every token. Open from the start.",
+    "introSearch": "Search covers all launches.",
+    "introFiltered": "Extreme starting valuations with limited outside trading are hidden.",
+    "includeAllValuations": "Include all valuations",
+    "howMcapWorks": "How this filter works",
+    "mcapDescription": "Starting and current valuations of at least $10M need lifetime outside trading of at least 0.1% of the starting valuation, from at least 3 wallets trading $1 each. Creator trades and the launch block plus the next 3 blocks are excluded. Both valuations use the current quote/USD price. Small launches remain visible with zero trades.",
+    "fdvDefinition": "Market cap is price × total supply (FDV).",
     "search": "Search launches",
     "placeholder": "Name, symbol or address",
     "clear": "Clear search",
@@ -40,7 +46,7 @@
       "fee0": { "label": "0% fee", "title": "feeless pools" },
       "burn": { "label": "fees burned", "title": "no beneficiary; every fee is burned" },
       "usdg": { "title": "priced in USDG (Robinhood Chain)" },
-      "usdc": { "title": "priced in USDC (Arc)" },
+      "usdc": { "title": "priced in USDC (Base, Arc or Elysium)" },
       "twig": { "title": "priced in TWIG, the 1:1 wrapper of GITLAWB (Base)" },
       "gitlawb": { "title": "priced in GITLAWB (Base or Robinhood Chain)" },
       "today": { "label": "today", "title": "launched in the last 24 hours" }
@@ -74,6 +80,7 @@
     "pitch": "One transaction. Zero platform fee."
   },
   "row": {
+    "limitedOutsideTrading": "Limited outside trading",
     "token": "Token",
     "sinceLaunch": "Since launch",
     "volume": "Volume · {window}",
@@ -96,6 +103,7 @@
     "holderCount": "<num>{count}</num> holders"
   },
   "card": {
+    "limitedOutsideTrading": "High starting valuation · limited outside trading",
     "rank": "Rank",
     "onX": "{name} on X (@{handle})",
     "xTitle": "@{handle} on X",

@@ -63,6 +63,10 @@
     "earn": {
       "label": "用闲置 USDC 赚取收益",
       "keywords": "赚取 收益 存入 借出 金库 利息 理财 取出 USDC Morpho"
+    },
+    "elysium": {
+      "label": "Elysium 上的发行",
+      "keywords": "Elysium Hyperliquid HYPE Kinetiq 链 网络"
     }
   },
   "actions": {

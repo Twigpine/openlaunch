@@ -1,8 +1,8 @@
 {
-  "chip": "Free to launch on Base, Robinhood Chain and Arc",
+  "chip": "Free to launch on Base, Robinhood Chain, Arc and Elysium",
   "headlineTop": "Launch a token.",
   "headlineBottom": "We take <brand>nothing.</brand>",
-  "copy": "<link>openlaunch</link> is the free, open-source launchpad on Base, Robinhood Chain and Arc. One transaction: your token, a Uniswap v4 pool, and a liquidity position locked forever. 100% of the supply goes into the pool at launch. You only pay gas.",
+  "copy": "<link>openlaunch</link> is the free, open-source launchpad on Base, Robinhood Chain, Arc and Elysium. One transaction: your token, a Uniswap v4 pool, and a liquidity position locked forever. 100% of the supply goes into the pool at launch. You only pay gas.",
   "howItWorks": "How it works",
   "seeHowItWorks": "See how it works",
   "proofs": {

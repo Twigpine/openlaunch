@@ -63,6 +63,10 @@
     "earn": {
       "label": "Earn on idle USDC",
       "keywords": "earn lend deposit usdc vault morpho interest savings withdraw"
+    },
+    "elysium": {
+      "label": "Launches on Elysium",
+      "keywords": "elysium hyperliquid hype kinetiq chain network"
     }
   },
   "actions": {

@@ -1,10 +1,10 @@
 {
   "me": {
     "title": "Me",
-    "description": "Your launches, fees, holdings and trades on Base, Robinhood Chain and Arc.",
+    "description": "Your launches, fees, holdings and trades on Base, Robinhood Chain, Arc and Elysium.",
     "eyebrow": "Your dashboard",
     "heading": "A space for your next move.",
-    "intro": "Your launches, the fees they earn, and everything you trade. One wallet across Base, Robinhood Chain and Arc.",
+    "intro": "Your launches, the fees they earn, and everything you trade. One wallet across Base, Robinhood Chain, Arc and Elysium.",
     "loading": "loading dashboard"
   },
   "dashboard": {
@@ -87,7 +87,7 @@
       "emptyTitle": "A clean trading history.",
       "emptyDescription": "Your buys and sells will be listed here, with a transaction link for every trade.",
       "table": "Your trades table",
-      "caption": "Your latest indexed trades on Base, Robinhood Chain and Arc",
+      "caption": "Your latest indexed trades on Base, Robinhood Chain, Arc and Elysium",
       "side": "Side",
       "token": "Token / chain",
       "amount": "Amount",
@@ -241,7 +241,10 @@
       "creatorFees": "{usd} fees from verified traders",
       "early": "{count, plural, one {early on {n} token} other {early on {n} tokens}}",
       "held": "{n} held a day+",
-      "scoutFees": "{usd} fees paid"
+      "scoutFees": "{usd} fees paid",
+      "qualifiedVolume": "{usd} qualified volume",
+      "feesWithApp": "{usd} fees paid ({appUsd} in the app)",
+      "sellFees": "{usd} fees on sells after a week"
     }
   },
   "leaderboard": {

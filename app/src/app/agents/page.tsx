@@ -26,7 +26,7 @@ const sections = [
 
 // descriptions are messages: info.agents.read.<key>
 const endpoints = [
-  { path: "/api/launch/list", key: "list", query: "?chain=base|robinhood|arc&sort=live|new|mcap|volume|gainers|holders&window=1h|24h|all&limit=50" },
+  { path: "/api/launch/list", key: "list", query: "?chain=base|robinhood|arc|elysium&sort=live|new|mcap|volume|gainers|holders&window=1h|24h|all&limit=50" },
   { path: "/api/launch/feed", key: "feed" },
   { path: "/api/launch/meta/<token>", key: "meta" },
   { path: "/llms.txt", key: "llms" },
@@ -86,7 +86,7 @@ export default async function AgentsPage() {
             <div className={styles.reference}>
               <div className={styles.referenceHeading}><Braces size={16} aria-hidden="true" /><h3>{t("agents.launch.parameters")}</h3></div>
               <dl className={styles.parameters}>
-                <div><dt><code>quote</code></dt><dd>{t.rich("agents.launch.quote", { code, twig: "0x6aC18bcf4eDE02591d4917452700ea5eaAea13c1", gitlawbBase: "0x5F980Dcfc4c0fa3911554cf5ab288ed0eb13DBa3", gitlawbRobinhood: "0xd1b0d44E4f6ed940fcC7A9F59Bf30Daf62cCFe3D", usdg: "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168" })}</dd></div>
+                <div><dt><code>quote</code></dt><dd>{t.rich("agents.launch.quote", { code, twig: "0x6aC18bcf4eDE02591d4917452700ea5eaAea13c1", gitlawbBase: "0x5F980Dcfc4c0fa3911554cf5ab288ed0eb13DBa3", gitlawbRobinhood: "0xd1b0d44E4f6ed940fcC7A9F59Bf30Daf62cCFe3D", usdg: "0x5fc5360D0400a0Fd4f2af552ADD042D716F1d168", usdcElysium: "0xb47c4C8F73F009CC0C0d3f92B388d13E293F0B65" })}</dd></div>
                 <div><dt><code>supply</code></dt><dd>{t.rich("agents.launch.supply", { code })}</dd></div>
                 <div><dt><code>startTick</code></dt><dd>{t.rich("agents.launch.startTick", { code })}</dd></div>
                 <div><dt><code>lpFee</code></dt><dd>{t.rich("agents.launch.lpFee", { code })}</dd></div>
@@ -110,7 +110,7 @@ export default async function AgentsPage() {
                 <div><code className={styles.endpointPath}>{endpoint.path}</code><p>{t(`agents.read.${endpoint.key}`)}</p>{"query" in endpoint && <code className={styles.query}>{endpoint.query}</code>}</div>
               </div>)}
             </div>
-            <AgentsCodeBlock title={t("agents.read.exampleTitle")} language={t("agents.httpReference")} code={`GET ${SITE_URL}/api/launch/list?chain=base|robinhood|arc&sort=live|new|mcap|volume|gainers|holders&window=1h|24h|all&limit=50\nGET ${SITE_URL}/api/launch/feed              # latest launches + trades\nGET ${SITE_URL}/api/launch/meta/<token>      # image / description / links\nGET ${SITE_URL}/llms.txt`} />
+            <AgentsCodeBlock title={t("agents.read.exampleTitle")} language={t("agents.httpReference")} code={`GET ${SITE_URL}/api/launch/list?chain=base|robinhood|arc|elysium&sort=live|new|mcap|volume|gainers|holders&window=1h|24h|all&limit=50\nGET ${SITE_URL}/api/launch/feed              # latest launches + trades\nGET ${SITE_URL}/api/launch/meta/<token>      # image / description / links\nGET ${SITE_URL}/llms.txt`} />
             <div className={styles.dataNote}>
               <p>{t.rich("agents.read.amounts", { code })}</p>
               <p>{t.rich("agents.read.polling", { code })}</p>
@@ -127,7 +127,7 @@ export default async function AgentsPage() {
             <div className={styles.metadata}>
               <div className={styles.subheading}><span className={styles.method}>POST</span><h3>{t("agents.trade.syncHeading")}</h3></div>
               <p className={styles.prose}>{t.rich("agents.trade.sync", { code })}</p>
-              <AgentsCodeBlock title={t("agents.trade.syncTitle")} language={t("agents.httpReference")} code={`POST ${SITE_URL}/api/launch/sync?chain=base|robinhood|arc&tx=0x…`} />
+              <AgentsCodeBlock title={t("agents.trade.syncTitle")} language={t("agents.httpReference")} code={`POST ${SITE_URL}/api/launch/sync?chain=base|robinhood|arc|elysium&tx=0x…`} />
             </div>
           </section>
         </div>

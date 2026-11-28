@@ -4,6 +4,7 @@ import { BRAND, BRAND_DOMAIN, BRAND_GITHUB, BRAND_X } from "@/lib/brand";
 import { CHAIN_KEYS, CHAIN_LABELS, CHAINS, explorerAddress } from "@/lib/chainPublic";
 import { hasChainPage, launchpad } from "@/lib/launchpad/config";
 import { chainLandingPath } from "@/lib/chainLanding";
+import { APP_VERSION, releaseUrl } from "@/lib/version";
 import Mark from "./launchpad/Mark";
 import { getTranslations } from "@/i18n/server";
 import type { Messages } from "@/i18n/messages";
@@ -81,6 +82,7 @@ export default async function Footer() {
           {/* the chart library's licence credit, on every page that can show a chart */}
           <p>{t.rich("credit", { link: (chunks) => <a href="https://www.tradingview.com/" target="_blank" rel="noreferrer" className={styles.credit}>{chunks}</a> })}</p>
           <div className={styles.utilities}>
+            {APP_VERSION ? <a href={releaseUrl(APP_VERSION)} target="_blank" rel="noopener noreferrer" className={styles.license} aria-label={t("releaseNotes", { version: APP_VERSION })}>v{APP_VERSION} <ArrowUpRight size={12} aria-hidden="true" /></a> : null}
             <a href={`${BRAND_GITHUB}/blob/main/LICENSE`} target="_blank" rel="noreferrer" className={styles.license}>{t("license")} <ArrowUpRight size={12} aria-hidden="true" /></a>
             <a href="#site-top" className={styles.backTop}>{t("backTop")} <ArrowUp size={14} aria-hidden="true" /></a>
           </div>

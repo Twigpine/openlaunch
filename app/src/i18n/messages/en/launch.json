@@ -1,7 +1,7 @@
 {
   "page": {
     "title": "Launch a token for free",
-    "description": "Deploy a token on Base, Robinhood Chain or Arc with 100% of supply locked as Uniswap v4 liquidity. No platform fee. Gas only.",
+    "description": "Deploy a token on Base, Robinhood Chain, Arc or Elysium with 100% of supply locked as Uniswap v4 liquidity. No platform fee. Gas only.",
     "heading": "Launch a token",
     "intro": "Pick a chain, fill this in, sign once, done. No platform fee. You only pay gas.",
     "loading": "loading launch form"
@@ -18,7 +18,8 @@
       "blurb": {
         "base": "Priced in ETH or a Coinbase tokenized stock. Gas ≈ cents.",
         "robinhood": "Priced in USDG (dollars), ETH or a Robinhood Stock Token. Gas ≈ cents.",
-        "arc": "Priced in USDC (dollars). Gas is paid in USDC too: cents per trade, well under a dollar to launch."
+        "arc": "Priced in USDC (dollars). Gas is paid in USDC too: cents per trade, well under a dollar to launch.",
+        "elysium": "Priced in HYPE or USDC (dollars). Gas is paid in HYPE ≈ cents."
       }
     },
     "quote": {
@@ -26,7 +27,7 @@
       "label": "Quote asset",
       "stock": "Stock",
       "paysDollars": "Buyers pay with {symbol}; market cap and fees are in dollars.",
-      "paysEth": "Buyers pay with ETH."
+      "pays": "Buyers pay with {symbol}."
     },
     "stock": {
       "pick": "Pick a stock to price the token in, or switch the quote.",
@@ -340,9 +341,9 @@
     "twigBurned": "TWIG burned",
     "twigBurnedTitle": "Sent to 0x…dEaD by TWIG-quoted launches on Base",
     "twigBoostBurnedTitle": "Sent to 0x…dEaD on Base: {fees} from the trading fees of TWIG-quoted launches, {boosts} by boosts",
-    "usdNote": "Some launches are quoted in an asset with no USD price right now; dollar totals exclude them until it returns.",
-    "volumeTitle": "{usd} · quote volume valued at current rates",
-    "feesTitle": "{usd} · quote-asset fees valued at current rates",
+    "usdNote": "Some trades have no recorded USD value and their quote asset has no USD price right now; dollar totals leave them out until it returns.",
+    "volumeTitle": "{usd} · quote volume, each valued in USD at the hour it happened (community-pair trades, and any without a recorded value, at today's rate)",
+    "feesTitle": "{usd} · quote-asset fees, each valued in USD at the hour it happened (community-pair trades, and any without a recorded value, at today's rate)",
     "feesExplained": "Creators choose a 0%, 1% or 3% trading fee. It goes to their named recipients or is burned. The platform takes none: no fee address in the factory, no platform cut in the locker.",
     "readContracts": "Read the contracts"
   },

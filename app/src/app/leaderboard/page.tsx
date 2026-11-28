@@ -8,7 +8,7 @@ import BoardRefresh from "@/components/points/BoardRefresh";
 import YourStanding from "@/components/points/YourStanding";
 import { whyText } from "@/components/points/why";
 import { memo } from "@/lib/launchpad/memo";
-import { RULES } from "@/lib/points/score";
+import { RULES, rulesFor } from "@/lib/points/score";
 import { boardRows, publicSeason, seasonEnded, seasonFinal, type Board } from "@/lib/points/server";
 import { pageMetadata } from "@/lib/seo";
 import { getLocale, getTranslations } from "@/i18n/server";
@@ -30,6 +30,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
   const board: Board = raw === "scout" ? "scout" : "creator";
   const season = await memo("points:public-season", 10_000, publicSeason);
   const t = await getTranslations("account");
+  const info = await getTranslations("info");
 
   if (!season) {
     return (
@@ -68,7 +69,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
             <div>
               <p className="inline-flex min-h-7 items-center gap-1.5 rounded-full border border-line px-3 text-xs font-medium text-body"><Trophy size={14} className="text-brand" aria-hidden="true" />{season.name}</p>
               <h1 className="mt-4 text-[32px] font-bold leading-[1.1] tracking-[-0.04em] text-ink sm:text-[44px]">{t("leaderboard.title")}</h1>
-              <p className="mt-2 max-w-xl text-sm text-body text-pretty">{t.rich("leaderboard.intro", { link: (chunks) => <Link href="/rules#points" className="underline underline-offset-4 hover:text-ink">{chunks}</Link> })}</p>
+              <p className="mt-2 max-w-xl text-sm text-body text-pretty">{t.rich("leaderboard.intro", { link: (chunks) => <Link href="/rules#points" className="underline underline-offset-4 hover:text-ink">{chunks}</Link> })}{rulesFor(season.rules_version).bonus ? <> · {info.rich("rules.points.bonuses.season", { link: (chunks) => <Link href="/rules#bonuses" className="underline underline-offset-4 hover:text-ink">{chunks}</Link> })}</> : null}</p>
             </div>
             <div className="text-left sm:text-right">
               {ended ? (

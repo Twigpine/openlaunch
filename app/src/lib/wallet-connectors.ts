@@ -50,7 +50,7 @@ export function walletChoices(connectors: readonly ConnectorInfo[], { hasInjecte
   return out;
 }
 
-/** Every chain the site names, as "Base, Robinhood Chain or Arc" in English (chainList's wording) or "Base、Robinhood Chain 或 Arc". */
+/** Format the supported network names with the active language’s separators and conjunction. */
 function chainsOr(t: ReturnType<typeof clientTranslator<"account">>): string {
   const names = CHAIN_KEYS.map((k) => CHAIN_LABELS[k]);
   if (names.length <= 1) return names[0] ?? "";

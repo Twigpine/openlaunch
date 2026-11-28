@@ -1,7 +1,7 @@
 {
   "page": {
     "title": "免费发行代币",
-    "description": "在 Base、Robinhood Chain 或 Arc 上部署代币，100% 的供应量锁定为 Uniswap v4 流动性。无平台费，只需支付 Gas。",
+    "description": "在 Base、Robinhood Chain、Arc 或 Elysium 上部署代币，100% 的供应量锁定为 Uniswap v4 流动性。无平台费，只需支付 Gas。",
     "heading": "发行代币",
     "intro": "选一条链，填好信息，签名一次，就完成了。无平台费，你只需支付 Gas。",
     "loading": "正在加载发行表单"
@@ -18,7 +18,8 @@
       "blurb": {
         "base": "以 ETH 或 Coinbase 代币化股票计价。Gas 约几美分。",
         "robinhood": "以 USDG（美元）、ETH 或 Robinhood Stock Token 计价。Gas 约几美分。",
-        "arc": "以 USDC（美元）计价。Gas 也用 USDC 支付：每笔交易几美分，发行一次远低于 1 美元。"
+        "arc": "以 USDC（美元）计价。Gas 也用 USDC 支付：每笔交易几美分，发行一次远低于 1 美元。",
+        "elysium": "以 HYPE 或 USDC（美元）计价。Gas 用 HYPE 支付，约几美分。"
       }
     },
     "quote": {
@@ -26,7 +27,7 @@
       "label": "计价资产",
       "stock": "股票",
       "paysDollars": "买家用 {symbol} 支付；市值和手续费以美元计。",
-      "paysEth": "买家用 ETH 支付。"
+      "pays": "买家用 {symbol} 支付。"
     },
     "stock": {
       "pick": "请选择一只股票为代币计价，或切换计价资产。",
@@ -340,9 +341,9 @@
     "twigBurned": "已销毁 TWIG",
     "twigBurnedTitle": "由 Base 上以 TWIG 计价的发行发送到 0x…dEaD",
     "twigBoostBurnedTitle": "在 Base 上发送到 0x…dEaD：{fees} 来自以 TWIG 计价的发行的交易手续费，{boosts} 来自推广",
-    "usdNote": "部分发行目前以没有美元价格的资产计价；在价格恢复之前，美元合计不包含这些发行。",
-    "volumeTitle": "{usd} · 按当前汇率计算的计价资产成交量",
-    "feesTitle": "{usd} · 按当前汇率计算的计价资产手续费",
+    "usdNote": "部分交易未记录美元价值，其计价资产目前也没有美元报价。在报价恢复前，美元总额不计入这些交易。",
+    "volumeTitle": "{usd} · 计价资产的交易量按每笔交易发生时所在小时的美元价格折算。社区交易对和其他未记录美元价值的交易按当前价格折算。",
+    "feesTitle": "{usd} · 计价资产的手续费按每笔费用产生时所在小时的美元价格折算。社区交易对和其他未记录美元价值的费用按当前价格折算。",
     "feesExplained": "创建者可选择 0%、1% 或 3% 的交易手续费，付给他们指定的接收方，或被销毁。平台不收取任何部分：工厂合约中没有手续费地址，锁仓合约中没有平台抽成。",
     "readContracts": "查看合约源码"
   },

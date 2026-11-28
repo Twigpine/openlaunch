@@ -39,6 +39,15 @@ test("in Chinese every part of the why line is translated, numbers and amounts a
   for (const line of lines) assert.doesNotMatch(whyText(line, sayIn("zh-CN")), /[A-Za-z]/, line);
 });
 
+test("v2 volume and fees read in both languages with the amounts from the scorer", () => {
+  const creator = whyLine("creator", { creatorWhy: { ...none, volumePts: 10, volumeUsd: 1234 }, scoutWhy: noScout });
+  const scout = whyLine("scout", { creatorWhy: none, scoutWhy: { ...noScout, feesUsd: 1234, appFeesUsd: 0.5, sellFeesUsd: 12.5 } });
+  assert.equal(whyText(creator, sayIn("en")), "$1,234 qualified volume");
+  assert.equal(whyText(creator, sayIn("zh-CN")), "符合条件的成交量为 $1,234");
+  assert.equal(whyText(scout, sayIn("en")), "$1,234 fees paid ($0.50 in the app) · $12.50 fees on sells after a week");
+  assert.equal(whyText(scout, sayIn("zh-CN")), "已支付 $1,234 手续费（其中 $0.50 在应用内支付） · 持有满一周后卖出的手续费为 $12.50");
+});
+
 test("a part the reader does not know reads as it came, and an empty line stays empty", () => {
   assert.equal(whyText("2 holders · something new", sayIn("zh-CN")), "2 位持有人 · something new");
   assert.equal(whyText("", sayIn("zh-CN")), "");
