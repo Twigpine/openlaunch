@@ -289,15 +289,15 @@ test("Relay history stays off without a key, and with one asks /requests/v3 for 
 test("HTTP history boundary accepts one wallet address only and answers privately", async () => {
   await withKey(undefined, async () => {
     for (const query of ["", "address=0x123", "address=a&address=b", `address=${WALLET}&user=${OTHER}`, "wallet=0x1111111111111111111111111111111111111111"]) {
-      const response = await GET(new Request(`https://openlaunch.example/api/bridge/history?${query}`, { headers: { "fly-client-ip": "bridge-history-invalid" } }));
+      const response = await GET(new Request(`https://openlaunch.example/api/bridge/history?${query}`, { headers: { "x-forwarded-for": "192.0.2.1" } }));
       assert.equal(response.status, 400, query);
       assert.match(response.headers.get("cache-control")!, /private, no-store/);
     }
-    const ok = await GET(new Request(`https://openlaunch.example/api/bridge/history?address=${WALLET}`, { headers: { "fly-client-ip": "bridge-history-ok" } }));
+    const ok = await GET(new Request(`https://openlaunch.example/api/bridge/history?address=${WALLET}`, { headers: { "x-forwarded-for": "192.0.2.2" } }));
     assert.equal(ok.status, 200);
     assert.deepEqual(await ok.json(), { relay: "off" });
     assert.match(ok.headers.get("cache-control")!, /private, no-store/);
-    const ask = () => GET(new Request(`https://openlaunch.example/api/bridge/history?address=${WALLET}`, { headers: { "fly-client-ip": "bridge-history-rate" } }));
+    const ask = () => GET(new Request(`https://openlaunch.example/api/bridge/history?address=${WALLET}`, { headers: { "x-forwarded-for": "192.0.2.3" } }));
     for (let i = 0; i < 30; i++) assert.equal((await ask()).status, 200);
     const limited = await ask();
     assert.equal(limited.status, 429);

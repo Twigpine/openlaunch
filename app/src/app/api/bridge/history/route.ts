@@ -1,7 +1,7 @@
+import { clientIp } from "@/lib/http";
 import { rateLimited } from "@/lib/launchpad/editServer";
 import { BRIDGE_PRIVATE_HEADERS, bridgeErrorResponse, getBridgeHistory } from "@/lib/bridge/relay";
 import { BridgeApiError } from "@/lib/bridge/validation";
-import { clientIp } from "@/lib/profiles/http";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
