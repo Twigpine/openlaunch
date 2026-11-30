@@ -57,8 +57,8 @@ export default async function LaunchDetailsPage({ params }: { params: Promise<{ 
         <Cell k="Supply" v={`${count(m.supply_tokens)} ${symbol}`} sub="fixed at launch, never minted again" />
         <Cell k="Trades" v={count(m.trades)} sub="buys and sells, all time" />
         <Cell k="Volume" v={usd(m.volume_usd)} sub={m.volume_usd === null ? `nothing prices ${m.quote_symbol} yet` : "each trade at its own hour's price"} />
-        <Cell k="Fees collected" v={usd(m.fees_collected_usd)} sub={`collected in ${m.quote_symbol}`} />
-        <Cell k="Fees burned" v={usd(m.fees_burned_usd)} sub={`burned in ${m.quote_symbol}`} />
+        <Cell k="Fees collected" v={usd(m.fees_collected_usd)} sub={m.fees_partial ? `collected in ${m.quote_symbol}; some fees have no price yet` : `collected in ${m.quote_symbol}`} />
+        <Cell k="Fees burned" v={usd(m.fees_burned_usd)} sub={m.fees_partial ? `burned in ${m.quote_symbol}; some fees have no price yet` : `burned in ${m.quote_symbol}`} />
       </dl>
 
       <section className="rounded-2xl border border-line bg-card p-5 shadow-card">
@@ -85,7 +85,7 @@ export default async function LaunchDetailsPage({ params }: { params: Promise<{ 
       </section>
 
       <p className="text-sm text-muted">
-        {m.synced ? `The ten largest wallets hold ${fmtShare(m.top10Bps)} of supply; the locked pool holds ${fmtShare(m.poolBps)}. ` : null}
+        {m.synced ? `The ten largest wallets hold ${fmtShare(m.top10Bps)} of supply; protocol addresses (the pool, router, Permit2 and locker) hold ${fmtShare(m.poolBps)}. ` : null}
         <Link href={tokenPath(m.chain, m.token)} className="underline decoration-line-strong underline-offset-4 hover:text-ink">
           The full token page
         </Link>{" "}

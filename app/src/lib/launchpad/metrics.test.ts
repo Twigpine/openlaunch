@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { LAUNCH_TOKEN_DECIMALS, TOP_HOLDERS_SHOWN, launchMetrics, supplyTokens, type LaunchMetricsLaunch, type LaunchMetricsPanel } from "./metrics.ts";
+import { LAUNCH_TOKEN_DECIMALS, TOP_HOLDERS_SHOWN, feeUsd, launchMetrics, supplyTokens, type LaunchMetricsLaunch, type LaunchMetricsPanel } from "./metrics.ts";
 
 const TOKEN = "0x" + "a".repeat(40);
 /** 1e9 tokens at 18 decimals: the supply every LaunchToken has. */
@@ -12,7 +12,7 @@ const topN = (n: number) => Array.from({ length: n }, (_, i) => ({ address: `0x$
 
 const panel = (o: Partial<LaunchMetricsPanel> = {}): LaunchMetricsPanel => ({ synced: true, holders: 42, supply: SUPPLY, top: topN(10), top10Bps: 4200, poolBps: 5800, ...o });
 
-const fees = { collected_usd: 12.5, burned_usd: 3.25 };
+const fees = { collected_usd: 12.5, burned_usd: 3.25, partial: false };
 
 test("supply is scaled by the launched token's 18 decimals, not the quote's", () => {
   assert.equal(LAUNCH_TOKEN_DECIMALS, 18);
@@ -48,4 +48,23 @@ test("the top holders are the panel's first five, named as the panel names them"
   assert.deepEqual(m.topHolders.map((h) => h.address), topN(5).map((h) => h.address));
   assert.equal(m.top10Bps, 4200);
   assert.equal(m.poolBps, 5800);
+});
+
+test("a fee with no hourly price is valued at the quote's current price, never left at $0", () => {
+  // 10 USDC at 6 decimals with no stored usd, quote at $1 → $10, not the stored zero
+  assert.equal(feeUsd(0, "10000000", 6, 1), 10);
+  // a stored figure plus an unpriced part adds up
+  assert.equal(feeUsd(4, "1000000", 6, 2), 6);
+  // a launch with no fees at all is genuinely zero
+  assert.equal(feeUsd(0, "0", 6, 1), 0);
+});
+
+test("a fee nothing can price is unavailable rather than $0, and the partial flag reaches the response", () => {
+  assert.equal(feeUsd(null, "10000000", 6, null), null);
+  // a priced quote with a momentary outage keeps the stored part but reports it as partial
+  assert.equal(feeUsd(4, "1000000", 6, null), 4);
+  const m = launchMetrics(launch(), panel(), { collected_usd: null, burned_usd: 4, partial: true });
+  assert.equal(m.fees_collected_usd, null);
+  assert.equal(m.fees_burned_usd, 4);
+  assert.equal(m.fees_partial, true);
 });

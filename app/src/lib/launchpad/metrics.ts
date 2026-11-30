@@ -4,6 +4,7 @@
  * holder panel (holdersServer.ts `getHolderPanel`); nothing here reads the database or the chain.
  */
 import type { LaunchRow } from "./queries";
+import { tradeTimeUsd } from "./trade-time-usd.ts";
 
 /**
  * Every launch's token is a LaunchToken: a fixed supply of 1e9 tokens at 18 decimals. `bb_launches.supply` is in those
@@ -15,8 +16,20 @@ export const LAUNCH_TOKEN_DECIMALS = 18;
 /** How many holders the page and the API list: the panel's own top ten, trimmed. */
 export const TOP_HOLDERS_SHOWN = 5;
 
-/** A launch's fee totals in USD, as `bb_launches.fees_collected_usd` and `fees_burned_usd` hold them (per fee event). */
-export type LaunchFeesUsd = { collected_usd: number; burned_usd: number };
+/**
+ * A launch's fee totals in USD. The indexer stores each fee event in its own hour's price; rows it could not price are
+ * valued at the quote's price now, exactly as the site totals do (trade-time-usd.ts). null means nothing prices them;
+ * `partial` says a normally priced quote had no price this instant, so the figure can undercount.
+ */
+export type LaunchFeesUsd = { collected_usd: number | null; burned_usd: number | null; partial: boolean };
+
+/** One fee figure: the stored trade-hour sum plus unpriced raw fees at today's quote price, or null when unpriceable. */
+export function feeUsd(stored: number | null | undefined, unpricedRaw: string | bigint | null | undefined, decimals: number, quoteUsdNow: number | null): number | null {
+  const hasRaw = unpricedRaw !== null && unpricedRaw !== undefined && BigInt(unpricedRaw) > 0n;
+  const hasStored = typeof stored === "number" && Number.isFinite(stored) && stored > 0;
+  if (!hasRaw && !hasStored) return 0; // a launch with no fees has a zero total, not an unavailable one
+  return tradeTimeUsd(stored, unpricedRaw, decimals, quoteUsdNow);
+}
 
 /** The facts these figures rest on, from the launch read model: the row itself carries everything else. */
 export type LaunchMetricsLaunch = Pick<LaunchRow, "chain" | "token" | "name" | "symbol" | "quote_symbol" | "buys" | "sells" | "volume_usd">;
@@ -48,9 +61,11 @@ export type LaunchMetrics = {
   trades: number;
   /** All-time volume in USD, each trade at its own hour's price; null when nothing prices the launch's quote. */
   volume_usd: number | null;
-  /** Collected and burned fees in USD, the quote side only, as the indexer stored them. */
-  fees_collected_usd: number;
-  fees_burned_usd: number;
+  /** Collected and burned fees in USD, the quote side only; null when nothing prices them. */
+  fees_collected_usd: number | null;
+  fees_burned_usd: number | null;
+  /** True when an unpriced fee had to be valued at the quote's current price, so the figure may undercount. */
+  fees_partial: boolean;
   /**
    * Share of supply in the ten largest non-system wallets, and in the locked pool, in basis points. Both, and the
    * ranking below, are partial while `synced` is false: show them only once the transfer history is complete.
@@ -82,6 +97,7 @@ export function launchMetrics(launch: LaunchMetricsLaunch, panel: LaunchMetricsP
     volume_usd: launch.volume_usd,
     fees_collected_usd: fees.collected_usd,
     fees_burned_usd: fees.burned_usd,
+    fees_partial: fees.partial,
     top10Bps: panel.top10Bps,
     poolBps: panel.poolBps,
     topHolders: panel.top.slice(0, TOP_HOLDERS_SHOWN).map((h) => ({ address: h.address, balance: h.balance, bps: h.bps })),

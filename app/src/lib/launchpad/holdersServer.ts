@@ -1,7 +1,7 @@
 import "server-only";
 import { maybeDb, type Db } from "@/lib/db";
 import { chainIdOf, type ChainKey } from "@/lib/chainPublic";
-import { DEAD_ADDR, TOP_HOLDERS, ZERO_ADDR, creatorActivity, holderTags, shareBps, sniperSummary, trustNotes, type HolderTag } from "./holders";
+import { DEAD_ADDR, SYNCED_FOREVER, TOP_HOLDERS, ZERO_ADDR, creatorActivity, holderTags, shareBps, sniperSummary, trustNotes, type HolderTag } from "./holders";
 import { systemAddresses } from "./indexer";
 
 export type HolderRow = { address: string; balance: string; bps: number; tags: HolderTag[] };
@@ -23,9 +23,13 @@ export type HolderPanel = Omit<HolderSummary, "top"> & {
   notes: { level: "warn" | "info" | "good"; text: string }[];
 };
 
-/** Whether a launch's transfer history is complete: the indexer writes the SYNCED_FOREVER sentinel far past its launch block. */
-function historyComplete(holdersSyncedBlock: bigint | null, launchBlock: bigint): boolean {
-  return holdersSyncedBlock !== null && BigInt(holdersSyncedBlock) > BigInt(launchBlock) + 1_000_000n;
+/**
+ * Whether a launch's transfer history is complete: the indexer writes the SYNCED_FOREVER sentinel only when its backfill
+ * reaches the chain cursor. An intermediate block (however far past the launch) is still a partial scan, and the
+ * watchlist uses the same marker, so the details figures agree with it.
+ */
+export function historyComplete(holdersSyncedBlock: bigint | null): boolean {
+  return holdersSyncedBlock !== null && BigInt(holdersSyncedBlock) === SYNCED_FOREVER;
 }
 
 /**
@@ -61,7 +65,7 @@ export async function getHolderSummary(chain: ChainKey, token: string): Promise<
   const [rows, pool] = await holderReads(db, cid, t, systemAddresses(chain));
   const top = rows.map((r) => ({ address: r.holder, balance: r.balance, bps: shareBps(BigInt(r.balance), supply) }));
   return {
-    synced: historyComplete(l.holders_synced_block, l.block_number),
+    synced: historyComplete(l.holders_synced_block),
     holders: l.holders,
     supply: l.supply,
     top,
@@ -95,7 +99,7 @@ export async function getHolderPanel(chain: ChainKey, token: string): Promise<Ho
   const creatorBps = shareBps(BigInt(creatorRow?.balance ?? "0"), supply);
   const top10Bps = top.reduce((a, r) => a + r.bps, 0);
   const poolBps = shareBps(BigInt(pool[0]?.balance ?? "0"), supply);
-  const synced = historyComplete(l.holders_synced_block, l.block_number);
+  const synced = historyComplete(l.holders_synced_block);
   return {
     synced,
     holders: l.holders,

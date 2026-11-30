@@ -4,8 +4,9 @@ import { maybeDb } from "@/lib/db";
 import { ethUsd } from "./ethPrice";
 import { getHolderSummary } from "./holdersServer";
 import { memo } from "./memo";
-import { launchMetrics, type LaunchMetrics } from "./metrics";
+import { feeUsd, launchMetrics, type LaunchFeesUsd, type LaunchMetrics } from "./metrics";
 import { getLaunch } from "./queries";
+import { missingNow } from "./trade-time-usd.ts";
 
 export type { LaunchMetrics };
 
@@ -28,12 +29,25 @@ async function read(chain: ChainKey, token: string): Promise<LaunchMetrics | nul
     // the holder figures only: the trust panel's sniper and creator work reads the launch's every swap, and none of it
     // reaches this page
     getHolderSummary(chain, token),
-    // the launch's own fee totals, already in USD: the indexer stores each fee event's value in its own hour's price
-    db<{ collected: number; burned: number }[]>`
-      SELECT fees_collected_usd::float8 AS collected, fees_burned_usd::float8 AS burned
-        FROM bb_launches WHERE chain_id = ${chainIdOf(chain)} AND token = ${token}`,
+    // the launch's own fee totals: the stored trade-hour USD sums plus the raw quote amounts whose hour had no price,
+    // valued at the quote's price now exactly as the site totals do (getLaunchTotals / trade-time-usd.ts)
+    db<{ collected_usd: number | null; burned_usd: number | null; collected_unpriced: string | null; burned_unpriced: string | null }[]>`
+      SELECT l.fees_collected_usd::float8 AS collected_usd, l.fees_burned_usd::float8 AS burned_usd,
+             COALESCE((SELECT sum(f.quote_amount) FROM bb_launch_fee_events f
+                        WHERE f.chain_id = l.chain_id AND f.token = l.token AND f.kind = 'collected' AND f.usd IS NULL), 0)::text AS collected_unpriced,
+             COALESCE((SELECT sum(f.amount) FROM bb_launch_fee_events f
+                        WHERE f.chain_id = l.chain_id AND f.token = l.token AND f.kind = 'burned'
+                          AND f.currency = l.quote AND f.usd IS NULL), 0)::text AS burned_unpriced
+        FROM bb_launches l WHERE l.chain_id = ${chainIdOf(chain)} AND l.token = ${token}`,
   ]);
   if (!launch || !summary) return null;
-  const fees = feeRows[0] ?? { collected: 0, burned: 0 };
-  return launchMetrics(launch, summary, { collected_usd: fees.collected, burned_usd: fees.burned });
+  const f = feeRows[0];
+  const quoteUsd = launch.quote_usd;
+  const decimals = launch.quote_decimals;
+  const fees: LaunchFeesUsd = {
+    collected_usd: feeUsd(f?.collected_usd, f?.collected_unpriced, decimals, quoteUsd),
+    burned_usd: feeUsd(f?.burned_usd, f?.burned_unpriced, decimals, quoteUsd),
+    partial: missingNow(f?.collected_unpriced, quoteUsd, launch.quote_priced) || missingNow(f?.burned_unpriced, quoteUsd, launch.quote_priced),
+  };
+  return launchMetrics(launch, summary, fees);
 }
