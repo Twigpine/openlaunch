@@ -164,7 +164,9 @@ export default function TokenComments({ chain, token, symbol, launcher, embedded
       return;
     }
     const target = resolved.target;
-    const submitted: CommentDraft = { body: v.body, parentId: target };
+    // v.body is the normalized, signed text; the composer still holds the raw text the user typed. Compare against
+    // that raw snapshot so an untouched draft with surrounding whitespace is still cleared on success.
+    const submittedDraft: CommentDraft = { ...composer.current };
     setBusy(true);
     setErr(null);
     try {
@@ -177,7 +179,7 @@ export default function TokenComments({ chain, token, symbol, launcher, embedded
       if (!res.ok || !d.post) throw new Error(d.error ?? "post rejected");
       setPosts((cur) => [d.post!, ...cur]);
       // Only clear what was actually signed: a draft typed while the wallet prompt was open is not part of this post.
-      if (sameSubmittedDraft(composer.current, submitted)) {
+      if (sameSubmittedDraft(composer.current, submittedDraft)) {
         composer.current = { body: "", parentId: null };
         setBody("");
         setReplyTo(null);
@@ -242,6 +244,16 @@ export default function TokenComments({ chain, token, symbol, launcher, embedded
 
       {/* composer */}
       <div className="px-4 py-3 border-b border-line bg-paper/60">
+        {/* A failed load is a fact about the comments, shown to everyone: it must not be hidden behind reply
+            validation or the connected/muted branches. Restored replies still stay blocked until a load succeeds. */}
+        {loadError ? (
+          <p className="mb-2 text-[11px] text-down-ink" role="alert">
+            {loadError}{" "}
+            <button type="button" className="underline hover:text-ink" onClick={() => { setLoadState((prev) => ({ ...prev, loadError: null })); void load(); }}>
+              Try again
+            </button>
+          </p>
+        ) : null}
         {muted ? (
           <p className="text-sm text-muted">The creator turned comments off for this token.</p>
         ) : !isConnected ? (
@@ -261,14 +273,6 @@ export default function TokenComments({ chain, token, symbol, launcher, embedded
                     Replying to #{replyTo}{" "}
                     <button type="button" className="underline hover:text-ink" onClick={() => { composer.current = { body: composer.current.body, parentId: null }; setReplyTo(null); saveDraft(chain, token, composer.current.body, null); }}>
                       cancel
-                    </button>
-                  </p>
-                ) : null}
-                {loadError ? (
-                  <p className="text-[11px] text-down-ink" role="alert">
-                    {loadError}{" "}
-                    <button type="button" className="underline hover:text-ink" onClick={() => { setLoadState((prev) => ({ ...prev, loadError: null })); void load(); }}>
-                      Try again
                     </button>
                   </p>
                 ) : null}

@@ -150,6 +150,8 @@ test("a draft typed during a slow signature is preserved when the first post suc
   // Signing is slow; the composer now holds a second draft before the POST resolves.
   const newer = { body: "second", parentId: null };
   assert.equal(sameSubmittedDraft(submitted, submitted), true, "an untouched composer is the one that was posted");
+  // The signed text may be normalized (trimmed); compare against the raw composer snapshot, not the signed text.
+  assert.equal(sameSubmittedDraft({ body: " first ", parentId: 42 }, { body: " first ", parentId: 42 }), true);
   assert.equal(sameSubmittedDraft(newer, submitted), false, "a newer edit must not be cleared by the earlier success");
   // Same text but a different reply target is also a newer draft.
   assert.equal(sameSubmittedDraft({ body: "first", parentId: null }, submitted), false);
