@@ -11,9 +11,11 @@ launch facts, trades, holders, posts, community pairs, the points board and prot
 site. No API key, no account, no session, and no write path.
 
 The server is stateless. It answers one JSON-RPC 2.0 message per POST with a JSON response (a client using
-`2025-03-26` or `2024-11-05` may send one batch instead), never opens an SSE stream, and never sends
+`2025-03-26` may send one batch instead), never opens an SSE stream, and never sends
 server-to-client requests. That is a valid MCP Streamable HTTP transport: the spec allows a server to answer with
-`application/json` instead of `text/event-stream`.
+`application/json` instead of `text/event-stream`. The older `2024-11-05` remote transport is not served: it needs a
+GET/SSE handshake to discover the POST URL, while this endpoint only answers POST, so that version is not advertised
+and its version header is rejected.
 
 ## Connect
 
@@ -52,10 +54,10 @@ The server is stateless, so the `Mcp-Session-Id` header is neither issued nor re
 
 ## Protocol
 
-- JSON-RPC 2.0. One message per POST, or one batch of up to 20 messages for `2025-03-26` and `2024-11-05`.
+- JSON-RPC 2.0. One message per POST, or one batch of up to 20 messages for `2025-03-26`.
   MCP `2025-06-18` removed batching, so a batch carrying that version header is rejected. When the header is
   absent the transport assumes `2025-03-26`, as the specification's compatibility rule says, and accepts a batch.
-- Supported protocol versions: `2025-06-18` (latest), `2025-03-26`, `2024-11-05`. `initialize` echoes a version it
+- Supported protocol versions: `2025-06-18` (latest) and `2025-03-26`. `initialize` echoes a version it
   speaks and otherwise offers `2025-06-18`. After initialization, clients send `MCP-Protocol-Version`; an unknown
   value gets HTTP `400`.
 - Methods: `initialize`, `ping`, `tools/list`, `tools/call`. A notification (a message without `id`) gets HTTP
@@ -108,12 +110,17 @@ address is not an openlaunch launch on that chain.
 `{chain, token, limit?}` → `{chain, token, quote_decimals, trades}`. Newest swaps first. `limit` 1–50, default 20.
 `amount0` and `amount1` are raw base-unit decimal integer strings, not display units; scale the quote side by
 `quote_decimals` from the response (and the token side by the token's own decimals). `price_quote` is in whole quote
-units per token.
+units per token. If the quote's precision is not known yet (`quote_decimals_known` is false on the launch row), the
+tool returns a retryable `isError` result saying "quote precision pending" instead of deriving a price from the
+placeholder decimal count.
 
 ### `get_token_holders`
 
 `{chain, token}` → holder distribution and trust facts: top holders, top-10 share, pool share, creator bought/sold,
-launch-window snipers, and the panel's plain-language notes. Facts only; there is no score.
+launch-window snipers, and the panel's plain-language notes. Facts only; there is no score. While the transfer
+history is indexing the result is `{chain, token, synced: false, indexing: "…", holders: null}` with the rankings,
+shares and trust notes omitted: partial balances are not a clean bill of health. The token page uses the same
+`holderFactsAvailable` check.
 
 ### `get_recent_activity`
 
@@ -162,8 +169,11 @@ The same caveats as the JSON API apply:
 
 - The chain is the source of truth; these tables are an index. Indexing lags by a few blocks, and a very new launch
   may not be visible yet. `POST /api/launch/sync?chain=…&tx=…` asks the site to index a transaction immediately.
-- Launch rows contain display-unit numbers. Swap amounts are raw base-unit decimal integer strings; use
-  `quote_decimals` from `get_token_trades` (or the launch row) for quote amounts, not a blanket 18.
+- USD figures in launch rows (`volume_usd`, `price_usd`, `fdv_usd`) are display-unit numbers. `supply`,
+  `volume_quote`, `fees_quote_collected`, `fees_quote_burned`, `fees_token_collected` and `fees_token_burned` are
+  raw base-unit strings: scale supply and token-side fees by the launched token's 18 decimals and quote-side amounts
+  by `quote_decimals`. Swap amounts from `get_token_trades` are raw base-unit strings too; use `quote_decimals` from
+  that response (or the launch row) for quote amounts, not a blanket 18, and only when `quote_decimals_known` is true.
 - USD figures can be `null` or partial when the price feed is down; `usd_partial` marks a total that undercounts
   because a normally-priced quote is unavailable right now. Quotes with no USD price source are left out of USD totals.
 - There are no platform fees, no owner, and no write tools. A read-only MCP server cannot launch, trade or sign.

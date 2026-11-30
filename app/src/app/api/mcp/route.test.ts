@@ -75,9 +75,13 @@ test("the protocol header is validated and batches follow the declared version",
   assert.equal(unsupported.status, 400);
   assert.equal(((await unsupported.json()) as { error: { code: number } }).error.code, -32600);
 
-  const supported = await POST(post(ping, { "mcp-protocol-version": "2024-11-05" }));
+  const supported = await POST(post(ping, { "mcp-protocol-version": "2025-03-26" }));
   assert.equal(supported.status, 200);
   assert.deepEqual((await supported.json()) as unknown, { jsonrpc: "2.0", id: 10, result: {} });
+
+  // 2024-11-05's remote transport needs a GET/SSE handshake this POST-only endpoint does not serve.
+  const legacy = await POST(post(ping, { "mcp-protocol-version": "2024-11-05" }));
+  assert.equal(legacy.status, 400);
 
   // 2025-06-18 removed JSON-RPC batching.
   const modern = await POST(post([ping], { "mcp-protocol-version": "2025-06-18" }));

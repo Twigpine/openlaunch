@@ -13,7 +13,9 @@
  * halfway through a tool call.
  */
 
-export const MCP_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"] as const;
+// 2024-11-05's Streamable HTTP transport starts with a GET/SSE handshake. This endpoint only serves POST/JSON, so
+// advertising that version would strand clients that follow the spec: they could never reach initialize.
+export const MCP_PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26"] as const;
 export type McpProtocolVersion = (typeof MCP_PROTOCOL_VERSIONS)[number];
 export const MCP_LATEST_PROTOCOL_VERSION: McpProtocolVersion = MCP_PROTOCOL_VERSIONS[0];
 

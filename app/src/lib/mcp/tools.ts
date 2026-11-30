@@ -1,5 +1,6 @@
 import { CHAIN_KEYS, type ChainKey } from "@/lib/chainPublic";
 import { getHolderPanel } from "@/lib/launchpad/holdersServer";
+import { holderFactsAvailable } from "@/lib/launchpad/token-market";
 import { listFeed, listTokenPosts } from "@/lib/launchpad/postsServer";
 import { loadPairs } from "@/lib/launchpad/pairsServer";
 import { boardRows, publicSeason } from "@/lib/points/server";
@@ -171,7 +172,8 @@ export function createMcpTools(overrides: Partial<McpToolDeps> = {}): McpTool[] 
       title: "Get a token's trades",
       description:
         "The newest indexed swaps for one launch, newest first. Amounts are raw base-unit decimal integer strings, not display " +
-        "units; scale the quote side by quote_decimals from the response.",
+        "units; scale the quote side by quote_decimals from the response. When the quote's precision is not known yet the " +
+        "tool returns a retryable 'quote precision pending' error rather than a price derived from a placeholder decimal count.",
       inputSchema: {
         type: "object",
         properties: {
@@ -188,6 +190,9 @@ export function createMcpTools(overrides: Partial<McpToolDeps> = {}): McpTool[] 
         const token = (args.token as string).toLowerCase();
         const launch = await deps.getLaunch(chain, token);
         if (!launch) throw new ToolError(`no launch at ${token} on ${chain}`);
+        // quote_decimals is a placeholder for an unlisted quote the site has not identified yet. Deriving prices from
+        // it can be off by many orders of magnitude; let the caller retry when precision is known instead.
+        if (!launch.quote_decimals_known) throw new ToolError("quote precision pending for this launch; retry once its quote decimals are known");
         return {
           chain,
           token,
@@ -202,7 +207,9 @@ export function createMcpTools(overrides: Partial<McpToolDeps> = {}): McpTool[] 
       title: "Get token holders",
       description:
         "Holder distribution and trust facts for one launch: top holders, top-10 share, pool share, creator bought/sold, " +
-        "launch-window snipers, and the panel's plain-language notes. Facts only; there is no score.",
+        "launch-window snipers, and the panel's plain-language notes. Facts only; there is no score. While the transfer " +
+        "history is still indexing the result has synced=false and no rankings, shares or trust notes: partial balances " +
+        "are not a clean bill of health.",
       inputSchema: {
         type: "object",
         properties: {
@@ -218,6 +225,17 @@ export function createMcpTools(overrides: Partial<McpToolDeps> = {}): McpTool[] 
         const token = (args.token as string).toLowerCase();
         const panel = await deps.getHolderPanel(chain, token);
         if (!panel) throw new ToolError(`holder data is unavailable for ${token} on ${chain}`);
+        // The token page waits for the same check before showing concentration or trust judgments. An unsynced panel
+        // carries partial balances, so returning "0 holders, no red flags" would present an index gap as a fact.
+        if (!holderFactsAvailable(panel)) {
+          return {
+            chain,
+            token,
+            synced: false,
+            indexing: "transfer history is still being indexed; holder rankings and trust facts are not ready yet",
+            holders: null,
+          };
+        }
         return { chain, token, ...panel };
       },
     },

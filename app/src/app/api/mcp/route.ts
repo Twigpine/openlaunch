@@ -40,7 +40,11 @@ const server = createMcpServer({
     "Read-only tools for openlaunch.lol, a free token launchpad on Base, Robinhood Chain, Arc and Elysium. " +
     "Every token is a fixed-supply ERC-20 launched through the open-source factory; there is no platform fee and no owner. " +
     "Use list_launches or search_launches to find a token, then get_launch, get_token_holders and get_token_trades for its facts. " +
-    "Amounts in the launch rows are already in display units; raw on-chain values are strings where the API says so. " +
+    "In launch rows, supply, volume_quote, fees_quote_collected, fees_quote_burned, fees_token_collected and " +
+    "fees_token_burned are raw base-unit strings: scale supply and token-side fees by the launched token's 18 decimals, " +
+    "and quote-side amounts by the launch's quote_decimals. USD figures such as volume_usd and price_usd are already " +
+    "in display units. Swap amounts from get_token_trades are raw base-unit strings; derive a price only when the " +
+    "launch's quote_decimals_known is true. " +
     "No tool can sign, trade, launch or write. Indexing lags the chain by a few blocks; a very new launch may not be indexed yet.",
   onToolError: (tool, error) => {
     const message = error instanceof Error ? error.message : String(error);

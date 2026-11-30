@@ -169,9 +169,10 @@ test("isJsonRpcId and supportedVersion keep their contracts", () => {
   assert.equal(isJsonRpcId(Number.NaN), false);
   assert.equal(isSupportedProtocolVersion("2025-06-18"), true);
   assert.equal(isSupportedProtocolVersion("2025-03-26"), true);
-  assert.equal(isSupportedProtocolVersion("2024-11-05"), true);
+  // 2024-11-05's HTTP transport needs a GET/SSE handshake this server does not serve.
+  assert.equal(isSupportedProtocolVersion("2024-11-05"), false);
   assert.equal(isSupportedProtocolVersion("nope"), false);
   assert.equal(isSupportedProtocolVersion(null), false);
-  assert.equal(supportedVersion("2024-11-05"), "2024-11-05");
+  assert.equal(supportedVersion("2024-11-05"), "2025-06-18");
   assert.equal(supportedVersion("nope"), "2025-06-18");
 });

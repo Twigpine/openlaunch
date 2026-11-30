@@ -5,7 +5,7 @@ import { ToolError } from "./server.ts";
 import { createMcpTools, type McpToolDeps } from "./tools.ts";
 
 const TOKEN = "0x" + "a".repeat(40);
-const LAUNCH = { chain: "base", token: TOKEN, quote_decimals: 18, symbol: "TEST" };
+const LAUNCH = { chain: "base", token: TOKEN, quote_decimals: 18, quote_decimals_known: true, symbol: "TEST" };
 
 function tools(overrides: Record<string, unknown>) {
   return createMcpTools(overrides as unknown as Partial<McpToolDeps>);
@@ -96,6 +96,22 @@ test("get_token_trades reads the launch first, for the quote's decimals", async 
   assert.equal(result.trades.length, 1);
 });
 
+test("get_token_trades refuses to price swaps when the quote's decimals are only a placeholder", async () => {
+  let called = false;
+  const all = tools({
+    getLaunch: async () => ({ ...LAUNCH, quote_decimals_known: false, quote_decimals: 18 }),
+    getSwaps: async () => {
+      called = true;
+      return [];
+    },
+  });
+  await assert.rejects(
+    () => run(all, "get_token_trades", { chain: "base", token: TOKEN }),
+    (error: unknown) => error instanceof ToolError && /quote precision pending/i.test(error.message),
+  );
+  assert.equal(called, false, "no price is derived from placeholder decimals");
+});
+
 test("get_token_holders returns the panel or a caller-correctable error", async () => {
   const panel = { holders: 12, top: [], synced: true };
   const all = tools({ getHolderPanel: async () => panel });
@@ -103,6 +119,26 @@ test("get_token_holders returns the panel or a caller-correctable error", async 
 
   const none = tools({ getHolderPanel: async () => null });
   await assert.rejects(() => run(none, "get_token_holders", { chain: "base", token: TOKEN }), ToolError);
+});
+
+test("get_token_holders with an unsynced panel reports indexing instead of zero holders and no red flags", async () => {
+  const panel = {
+    synced: false,
+    holders: 3,
+    top: [{ address: TOKEN, balance: "10", bps: 100 }],
+    top10Bps: 100,
+    poolBps: 9000,
+    creator: { address: TOKEN, bps: 0, bought: "0", sold: "0", sells: 0 },
+    sniper: { wallets: 0, bps: 0 },
+    notes: [{ level: "good", text: "no red flags" }],
+  };
+  const all = tools({ getHolderPanel: async () => panel });
+  const result = (await run(all, "get_token_holders", { chain: "base", token: TOKEN })) as Record<string, unknown>;
+  assert.equal(result.synced, false);
+  assert.equal(result.holders, null, "a partial backfill is not a count of zero");
+  assert.match(String(result.indexing), /still being indexed/);
+  assert.equal(Object.hasOwn(result, "top"), false, "rankings are omitted while indexing");
+  assert.equal(Object.hasOwn(result, "notes"), false, "trust notes are omitted while indexing");
 });
 
 test("search_launches and get_recent_activity pass the price through", async () => {
