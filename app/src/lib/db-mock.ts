@@ -144,11 +144,12 @@ function fakeDb(strings: TemplateStringsArray, ...values: unknown[]): Promise<an
 // begin() snapshots mock state before the transaction callback and restores
 // it on rejection, so a failed metadata write rolls back the nonce consume
 // (including reverting used_at), matching the real db.begin() semantics.
-(fakeDb as any).begin = async (fn: (tx: any) => Promise<any>) => {
+(fakeDb as any).begin = async (options: unknown, fn?: (tx: any) => Promise<any>) => {
   const m = getMock();
   const snap = snapshot(m);
+  const run = typeof options === "function" ? options : fn!; // postgres.js begin(options, fn) or begin(fn)
   try {
-    return await fn(fakeDb);
+    return await run(fakeDb);
   } catch (e) {
     restore(m, snap);
     throw e;

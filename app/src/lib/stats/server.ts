@@ -1,6 +1,6 @@
 import "server-only";
 import { CHAIN_KEYS, chainIdOf, chainKeyOf, type ChainKey } from "@/lib/chainPublic";
-import { maybeDb } from "@/lib/db";
+import { maybeDb, type Db } from "@/lib/db";
 import { SYNCED_FOREVER } from "@/lib/launchpad/holders";
 import { memo } from "@/lib/launchpad/memo";
 import {
@@ -113,28 +113,33 @@ export async function getProtocolStats(opts: { window?: StatsWindow; chain?: Cha
   const startDay = windowStartDay(window, now);
   const since = startDay ? `${startDay}T00:00:00.000Z` : null;
   const until = utcDay(now);
-  const launchWindow = since ? db`AND block_time >= ${since}::timestamptz` : db``;
-  const swapWindow = since ? db`AND block_time >= ${since}::timestamptz` : db``;
-  const feeWindow = since ? db`AND f.block_time >= ${since}::timestamptz` : db``;
-  const launchChain = chain ? db`AND chain_id = ${chainIdOf(chain)}` : db``;
-  const swapChain = chain ? db`AND chain_id = ${chainIdOf(chain)}` : db``;
-  const feeChain = chain ? db`AND f.chain_id = ${chainIdOf(chain)}` : db``;
+  // The exported series ends at `until`. Bound every read at the next UTC midnight so an event committed just after
+  // the request started cannot land in the totals while falling outside the days the response exports.
+  const untilExclusive = `${new Date(Date.parse(`${until}T00:00:00.000Z`) + 86_400_000).toISOString().slice(0, 10)}T00:00:00.000Z`;
 
-  try {
-    const [launchAgg, swapAgg, feeAgg, launchDays, swapDays, feeDays, topRaw] = await Promise.all([
-      db<LaunchAgg[]>`
+  const readRows = async (q: Db) => {
+    const launchWindow = since ? q`AND block_time >= ${since}::timestamptz AND block_time < ${untilExclusive}::timestamptz` : q`AND block_time < ${untilExclusive}::timestamptz`;
+    const swapWindow = since ? q`AND block_time >= ${since}::timestamptz AND block_time < ${untilExclusive}::timestamptz` : q`AND block_time < ${untilExclusive}::timestamptz`;
+    const feeWindow = since ? q`AND f.block_time >= ${since}::timestamptz AND f.block_time < ${untilExclusive}::timestamptz` : q`AND f.block_time < ${untilExclusive}::timestamptz`;
+    const launchChain = chain ? q`AND chain_id = ${chainIdOf(chain)}` : q``;
+    const swapChain = chain ? q`AND chain_id = ${chainIdOf(chain)}` : q``;
+    const feeChain = chain ? q`AND f.chain_id = ${chainIdOf(chain)}` : q``;
+    const topSince = since ? q`AND s.block_time >= ${since}::timestamptz AND s.block_time < ${untilExclusive}::timestamptz` : q``;
+    const topUntil = q`AND block_time < ${untilExclusive}::timestamptz`;
+    return Promise.all([
+      q<LaunchAgg[]>`
         SELECT chain_id, count(*)::int AS launches, count(DISTINCT launcher)::int AS launchers
           FROM bb_launches
          WHERE true ${launchChain} ${launchWindow}
          GROUP BY GROUPING SETS ((chain_id), ())`,
-      db<SwapAgg[]>`
+      q<SwapAgg[]>`
         SELECT chain_id, count(*)::int AS trades, count(DISTINCT trader)::int AS traders,
                count(*) FILTER (WHERE usd IS NULL)::int AS unpriced_trades,
                coalesce(sum(usd), 0)::float8 AS volume_usd
           FROM bb_launch_swaps
          WHERE true ${swapChain} ${swapWindow}
          GROUP BY GROUPING SETS ((chain_id), ())`,
-      db<FeeAgg[]>`
+      q<FeeAgg[]>`
         SELECT f.chain_id,
                coalesce(sum(f.usd) FILTER (WHERE f.kind = 'collected'), 0)::float8 AS collected_usd,
                coalesce(sum(f.usd) FILTER (WHERE f.kind = 'burned'), 0)::float8 AS burned_usd,
@@ -143,13 +148,13 @@ export async function getProtocolStats(opts: { window?: StatsWindow; chain?: Cha
           LEFT JOIN bb_launches l ON l.chain_id = f.chain_id AND l.token = f.token
          WHERE f.kind IN ('collected', 'burned') ${feeChain} ${feeWindow}
          GROUP BY GROUPING SETS ((f.chain_id), ())`,
-      db<LaunchDay[]>`
+      q<LaunchDay[]>`
         SELECT to_char(date_trunc('day', block_time AT TIME ZONE 'UTC'), 'YYYY-MM-DD') AS day,
                count(*)::int AS launches, count(DISTINCT launcher)::int AS launchers
           FROM bb_launches
          WHERE true ${launchChain} ${launchWindow}
          GROUP BY 1 ORDER BY 1`,
-      db<SwapDay[]>`
+      q<SwapDay[]>`
         SELECT to_char(date_trunc('day', block_time AT TIME ZONE 'UTC'), 'YYYY-MM-DD') AS day,
                count(*)::int AS trades, count(DISTINCT trader)::int AS traders,
                count(*) FILTER (WHERE usd IS NULL)::int AS unpriced_trades,
@@ -157,7 +162,7 @@ export async function getProtocolStats(opts: { window?: StatsWindow; chain?: Cha
           FROM bb_launch_swaps
          WHERE true ${swapChain} ${swapWindow}
          GROUP BY 1 ORDER BY 1`,
-      db<FeeDay[]>`
+      q<FeeDay[]>`
         SELECT to_char(date_trunc('day', f.block_time AT TIME ZONE 'UTC'), 'YYYY-MM-DD') AS day,
                coalesce(sum(f.usd) FILTER (WHERE f.kind = 'collected'), 0)::float8 AS fees_collected_usd,
                coalesce(sum(f.usd) FILTER (WHERE f.kind = 'burned'), 0)::float8 AS fees_burned_usd,
@@ -167,23 +172,32 @@ export async function getProtocolStats(opts: { window?: StatsWindow; chain?: Cha
          WHERE f.kind IN ('collected', 'burned') ${feeChain} ${feeWindow}
          GROUP BY 1 ORDER BY 1`,
       since
-        ? db<TopRaw[]>`
+        ? q<TopRaw[]>`
             SELECT s.chain_id, s.token, l.name, l.symbol, count(*)::int AS trades,
                    coalesce(sum(s.usd), 0)::float8 AS volume_usd, l.holders, l.holders_synced_block, l.block_time
               FROM bb_launch_swaps s
               JOIN bb_launches l ON l.chain_id = s.chain_id AND l.token = s.token
-             WHERE s.block_time >= ${since}::timestamptz ${chain ? db`AND s.chain_id = ${chainIdOf(chain)}` : db``}
+             WHERE true ${topSince} ${chain ? q`AND s.chain_id = ${chainIdOf(chain)}` : q``}
              GROUP BY s.chain_id, s.token, l.name, l.symbol, l.holders, l.holders_synced_block, l.block_time
              ORDER BY volume_usd DESC, trades DESC
              LIMIT 10`
-        : db<TopRaw[]>`
+        : q<TopRaw[]>`
             SELECT chain_id, token, name, symbol, (buys + sells)::int AS trades,
                    volume_usd::float8 AS volume_usd, holders, holders_synced_block, block_time
               FROM bb_launches
-             WHERE true ${launchChain}
+             WHERE true ${launchChain} ${topUntil}
              ORDER BY volume_usd DESC, trades DESC
              LIMIT 10`,
     ]);
+  };
+
+  try {
+    // One REPEATABLE READ snapshot for the aggregates and the daily series: a swap committing mid-read cannot show
+    // in one figure but not the other. Every query goes through the transaction handle, never the pool.
+    const [launchAgg, swapAgg, feeAgg, launchDays, swapDays, feeDays, topRaw] = await db.begin(
+      "isolation level repeatable read read only",
+      (tx) => readRows(tx as unknown as Db),
+    );
 
     const globalLaunch = findAgg(launchAgg, null);
     const globalSwap = findAgg(swapAgg, null);

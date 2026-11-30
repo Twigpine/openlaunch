@@ -32,6 +32,13 @@ function label(value: number, kind: Props["kind"]): string {
   return kind === "usd" ? fmtUsd(value, { compact: true }) : Math.round(value).toLocaleString("en-US");
 }
 
+/** The disclosure promises exact figures: no compact notation and no rounding to cents. */
+function exactLabel(value: number, kind: Props["kind"]): string {
+  if (kind === "count") return Math.round(value).toLocaleString("en-US");
+  if (!Number.isFinite(value)) return "—";
+  return `$${value.toLocaleString("en-US", { maximumFractionDigits: 20 })}`;
+}
+
 function shortDay(day: string): string {
   return new Date(`${day}T00:00:00.000Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 }
@@ -100,7 +107,7 @@ export default function StatsChart({ points, metric, title, caption, kind }: Pro
             <caption className="sr-only">{title}</caption>
             <thead><tr><th scope="col">Day (UTC)</th><th scope="col" className={styles.numeric}>{title}</th></tr></thead>
             <tbody>
-              {points.map((point) => <tr key={point.day}><td>{point.day}</td><td className={styles.numeric}>{label(valueOf(point, metric), kind)}</td></tr>)}
+              {points.map((point) => <tr key={point.day}><td>{point.day}</td><td className={styles.numeric}>{exactLabel(valueOf(point, metric), kind)}</td></tr>)}
             </tbody>
           </table>
         </div>
