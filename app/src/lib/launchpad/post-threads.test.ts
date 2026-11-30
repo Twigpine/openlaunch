@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { COMMENTS_PAGE, clearDraft, draftKey, groupReplies, initialPostsLoadState, loadCommentDraft, nextPostsLoadState, resolveReplyTarget, saveDraft, shouldIgnoreLoad, visibleTopIds } from "./post-threads.ts";
+import { COMMENTS_PAGE, clearDraft, draftKey, groupReplies, initialPostsLoadState, loadCommentDraft, nextPostsLoadState, resolveReplyTarget, sameSubmittedDraft, saveDraft, shouldIgnoreLoad, visibleTopIds } from "./post-threads.ts";
 import type { PostRow } from "./postsServer.ts";
 
 const post = (id: number, parent_id: number | null): PostRow => ({ id, chain: "base", token: "0xtoken", wallet: "0xwallet", parent_id, body: `body ${id}`, tag: null, created_at: "2026-01-01T00:00:00.000Z", reports: 0, hidden: false });
@@ -133,4 +133,24 @@ test("nextPostsLoadState keeps a restored reply pending with Retry after 503/net
 
   // Abort/stale completion leaves failure state untouched (no error wipe, no phantom load).
   assert.equal(nextPostsLoadState(after503, { kind: "ignored" }), after503, "ignored outcomes return prev state");
+});
+
+test("a failed background refresh does not invalidate replies to comments already on screen", () => {
+  const loaded = { postsLoaded: true, loadError: null };
+  for (const outcome of [{ kind: "http-error", status: 503 }, { kind: "network-error" }, { kind: "invalid" }] as const) {
+    const after = nextPostsLoadState(loaded, outcome);
+    assert.equal(after.postsLoaded, true, "comments are still loaded; only a fresh error is shown");
+    assert.ok(after.loadError, "the refresh failure is still visible");
+    assert.deepEqual(resolveReplyTarget(42, after.postsLoaded), { target: 42, pending: false }, "reply to an on-screen comment is not blocked again");
+  }
+});
+
+test("a draft typed during a slow signature is preserved when the first post succeeds", () => {
+  const submitted = { body: "first", parentId: 42 };
+  // Signing is slow; the composer now holds a second draft before the POST resolves.
+  const newer = { body: "second", parentId: null };
+  assert.equal(sameSubmittedDraft(submitted, submitted), true, "an untouched composer is the one that was posted");
+  assert.equal(sameSubmittedDraft(newer, submitted), false, "a newer edit must not be cleared by the earlier success");
+  // Same text but a different reply target is also a newer draft.
+  assert.equal(sameSubmittedDraft({ body: "first", parentId: null }, submitted), false);
 });

@@ -90,6 +90,14 @@ export function clearDraft(chain: string, token: string): void {
 }
 
 /**
+ * Whether the composer still holds exactly what was signed and sent. A wallet signature can take seconds; typing a
+ * second draft while it is pending must survive the first post's success, so only a matching composer is cleared.
+ */
+export function sameSubmittedDraft(current: CommentDraft, submitted: CommentDraft): boolean {
+  return current.body === submitted.body && current.parentId === submitted.parentId;
+}
+
+/**
  * Resolve a restored reply target against the loaded posts.
  *
  * Draft restoration and the initial posts fetch race: posts starts empty, so
@@ -145,20 +153,21 @@ export type PostsLoadOutcome =
  * Reducer for the initial comments fetch.
  *
  * Failure paths preserve the draft and its reply destination: postsLoaded
- * stays false (restored reply keeps pending, submit keeps blocking) and a
- * loadError message arms the Retry button. Only "ok" flips postsLoaded and
- * clears the error; "ignored" (abort/stale) leaves state untouched.
+ * keeps its previous value, so a first-load failure leaves a restored reply
+ * pending with Retry while a failed background refresh cannot invalidate
+ * replies to comments already on screen. Only "ok" flips postsLoaded to true
+ * and clears the error; "ignored" (abort/stale) leaves state untouched.
  */
 export function nextPostsLoadState(prev: PostsLoadState, outcome: PostsLoadOutcome): PostsLoadState {
   switch (outcome.kind) {
     case "ok":
       return { postsLoaded: true, loadError: null };
     case "http-error":
-      return { postsLoaded: false, loadError: `Could not load comments (${outcome.status}).` };
+      return { postsLoaded: prev.postsLoaded, loadError: `Could not load comments (${outcome.status}).` };
     case "invalid":
-      return { postsLoaded: false, loadError: "Could not load comments." };
+      return { postsLoaded: prev.postsLoaded, loadError: "Could not load comments." };
     case "network-error":
-      return { postsLoaded: false, loadError: "Could not load comments. Check your connection." };
+      return { postsLoaded: prev.postsLoaded, loadError: "Could not load comments. Check your connection." };
     case "ignored":
       return prev;
   }

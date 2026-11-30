@@ -11,7 +11,7 @@ import { useLive } from "./LiveProvider";
 import { toast } from "./TxToasts";
 import { btn } from "@/components/ui";
 import { buildModMessage, buildPostMessage, buildReportMessage, POST_MAX, REPORT_REASONS, validateBody, type ReportReason } from "@/lib/launchpad/posts";
-import { COMMENTS_PAGE, clearDraft, groupReplies, initialPostsLoadState, loadCommentDraft, nextPostsLoadState, resolveReplyTarget, saveDraft, shouldIgnoreLoad, visibleTopIds } from "@/lib/launchpad/post-threads";
+import { COMMENTS_PAGE, clearDraft, groupReplies, initialPostsLoadState, loadCommentDraft, nextPostsLoadState, resolveReplyTarget, sameSubmittedDraft, saveDraft, shouldIgnoreLoad, visibleTopIds, type CommentDraft } from "@/lib/launchpad/post-threads";
 import type { PostRow } from "@/lib/launchpad/postsServer";
 import { ago, nowMs } from "@/lib/launchpad/time";
 import { CHAINS, CHAIN_SHORT, shortAddr, type ChainKey } from "@/lib/chainPublic";
@@ -58,6 +58,9 @@ export default function TokenComments({ chain, token, symbol, launcher, embedded
   // loadError arms the Retry button; postsLoaded stays false on failure so a
   // restored reply keeps pending and the draft is never silently top-level.
   const [{ postsLoaded, loadError }, setLoadState] = useState(initialPostsLoadState);
+  // The composer as it stands right now, read at the moment a slow signature resolves. React state in the submit
+  // closure is the text that was signed; this ref is the text on screen, which the user may have edited since.
+  const composer = useRef<CommentDraft>({ body: "", parentId: null });
   // Draft restores async after hydration so server and client render the same empty composer first.
   // The loaded value is always assigned (even when empty) so text typed for one
   // token can never leak into — and be submitted from — another token's composer.
@@ -66,8 +69,10 @@ export default function TokenComments({ chain, token, symbol, launcher, embedded
   useEffect(() => {
     const t = setTimeout(() => {
       const d = loadCommentDraft(chain, token);
-      setBody(d.body.slice(0, POST_MAX));
-      setReplyTo(d.parentId);
+      const restored = { body: d.body.slice(0, POST_MAX), parentId: d.parentId };
+      composer.current = restored;
+      setBody(restored.body);
+      setReplyTo(restored.parentId);
       setShownCount(COMMENTS_PAGE);
       setPosts([]);
       setLoadState(initialPostsLoadState);
@@ -159,6 +164,7 @@ export default function TokenComments({ chain, token, symbol, launcher, embedded
       return;
     }
     const target = resolved.target;
+    const submitted: CommentDraft = { body: v.body, parentId: target };
     setBusy(true);
     setErr(null);
     try {
@@ -170,9 +176,13 @@ export default function TokenComments({ chain, token, symbol, launcher, embedded
       const d = (await res.json()) as { ok?: boolean; post?: PostRow; error?: string };
       if (!res.ok || !d.post) throw new Error(d.error ?? "post rejected");
       setPosts((cur) => [d.post!, ...cur]);
-      setBody("");
-      clearDraft(chain, token);
-      setReplyTo(null);
+      // Only clear what was actually signed: a draft typed while the wallet prompt was open is not part of this post.
+      if (sameSubmittedDraft(composer.current, submitted)) {
+        composer.current = { body: "", parentId: null };
+        setBody("");
+        setReplyTo(null);
+        clearDraft(chain, token);
+      }
     } catch (e) {
       setErr(friendlyError(e));
     } finally {
@@ -249,7 +259,7 @@ export default function TokenComments({ chain, token, symbol, launcher, embedded
                 {replyTo !== null ? (
                   <p className="text-[11px] text-muted">
                     Replying to #{replyTo}{" "}
-                    <button type="button" className="underline hover:text-ink" onClick={() => { setReplyTo(null); saveDraft(chain, token, body, null); }}>
+                    <button type="button" className="underline hover:text-ink" onClick={() => { composer.current = { body: composer.current.body, parentId: null }; setReplyTo(null); saveDraft(chain, token, composer.current.body, null); }}>
                       cancel
                     </button>
                   </p>
@@ -266,7 +276,7 @@ export default function TokenComments({ chain, token, symbol, launcher, embedded
             ) : effectiveReplyTo !== null ? (
               <p className="text-[11px] text-muted">
                 Replying to #{effectiveReplyTo}{" "}
-                <button type="button" className="underline hover:text-ink" onClick={() => { setReplyTo(null); saveDraft(chain, token, body, null); }}>
+                <button type="button" className="underline hover:text-ink" onClick={() => { composer.current = { body: composer.current.body, parentId: null }; setReplyTo(null); saveDraft(chain, token, composer.current.body, null); }}>
                   cancel
                 </button>
               </p>
@@ -275,8 +285,9 @@ export default function TokenComments({ chain, token, symbol, launcher, embedded
               value={body}
               onChange={(e) => {
                 const next = e.target.value.slice(0, POST_MAX);
+                composer.current = { body: next, parentId: composer.current.parentId };
                 setBody(next);
-                saveDraft(chain, token, next, effectiveReplyTo);
+                saveDraft(chain, token, next, composer.current.parentId);
               }}
               placeholder={`Say something about ${symbol}…`}
               aria-label={`Comment about ${symbol}`}
@@ -303,7 +314,7 @@ export default function TokenComments({ chain, token, symbol, launcher, embedded
           const thread = repliesById.get(p.id) ?? [];
           return (
           <li key={p.id} className="px-4 py-3">
-            <PostItem p={p} now={now} canReply={isConnected && !muted} onReply={() => { setReplyTo(p.id); if (body) saveDraft(chain, token, body, p.id); }} onReport={address && p.wallet !== address.toLowerCase() ? (r) => void report(p, r) : undefined} />
+            <PostItem p={p} now={now} canReply={isConnected && !muted} onReply={() => { composer.current = { body: composer.current.body, parentId: p.id }; setReplyTo(p.id); if (composer.current.body) saveDraft(chain, token, composer.current.body, p.id); }} onReport={address && p.wallet !== address.toLowerCase() ? (r) => void report(p, r) : undefined} />
             {thread.length ? (
               <ul className="mt-2 ml-6 pl-3 border-l border-line space-y-2">
                 {thread.map((r) => (
