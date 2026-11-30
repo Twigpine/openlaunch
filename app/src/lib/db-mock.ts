@@ -22,6 +22,11 @@ type MockState = {
   // unreachable transport, so the RPC-outage path is exercised through viem
   // itself rather than a hand-rolled stub.
   transportOutage: boolean;
+  // Simulated configured-database outages for the presence and reported-queue reads.
+  presenceShouldThrow: boolean;
+  reportedShouldThrow: boolean;
+  // Let requireAdmin see an authenticated session without going through the sign-in flow.
+  adminSessionValid: boolean;
   // What getLaunchTotals' one aggregation over bb_launches returns: a row per (chain, quote).
   launchTotalsRows: { chain_id: number; quote: string; launches: bigint; trades: bigint; volume: string; burned: string; creators: string; volume_usd?: number; collected_usd?: number; burned_usd?: number; volume_unpriced?: string; collected_unpriced?: string; burned_unpriced?: string }[];
   // What the B20 node (chain-mock's b20Client) answers to totalSupply(), per address; "fail" = that call fails, null = the node is down.
@@ -43,6 +48,9 @@ export function resetMock() {
     verifyShouldThrow: false,
     verifyResult: true,
     transportOutage: false,
+    presenceShouldThrow: false,
+    reportedShouldThrow: false,
+    adminSessionValid: false,
     launchTotalsRows: [],
     b20Supply: null,
     b20SupplyReads: 0,
@@ -73,6 +81,19 @@ function restore(m: MockState, snap: { nonceRows: Record<string, NonceRow>; meta
 function fakeDb(strings: TemplateStringsArray, ...values: unknown[]): Promise<any[]> {
   const sql = strings.join("?");
   const m = getMock();
+
+  // An authenticated admin session for the reported-queue route tests; opt-in so the sign-in tests still see no row.
+  if (m.adminSessionValid && sql.includes("FROM bb_admin_sessions") && sql.includes("token_hash")) {
+    const wallet = (process.env.ADMIN_WALLETS ?? "").split(",")[0]?.trim().toLowerCase() ?? "0x" + "a".repeat(40);
+    return Promise.resolve([{ id: "1", wallet, expires_at: new Date(Date.now() + 3_600_000) }] as any[]);
+  }
+  // Configured-DB outages throw from the tagged template, as postgres.js does, rather than returning an empty array.
+  if (m.presenceShouldThrow && (sql.includes("bb_site_counters") || sql.includes("bb_presence"))) {
+    throw new Error("mock presence DB outage");
+  }
+  if (m.reportedShouldThrow && sql.includes("p.reports > 0")) {
+    throw new Error("mock reported DB outage");
+  }
 
   // UPDATE bb_edit_nonces SET used_at = now() ... RETURNING nonce
   // Checks all predicates from applySignedEdit: nonce, chain_id, token,
