@@ -77,7 +77,9 @@ feed was down. The difference is exactly the `unpriced_*` counts.
 `series` is filled day by day from `since` through `until`; days with no activity are zeros, not gaps. Launches are
 bucketed by launch time and trades by trade time, so a launch older than the window can still add trades and volume
 to it. `top` is the ten launches with the most trade-time USD volume in the window (all-time stored volume when
-`window=all`).
+`window=all`). A top launch's `holders` is `null` until its transfer backfill reaches the indexer's completion marker;
+a synced launch with no holders returns `0`, not `null`. The CSV export returns `503` when the stats read is
+unavailable, so a failed aggregation cannot be mistaken for an empty download.
 
 The CSV is the `series` only, one row per UTC day, with a `chain` column (`all` or the selected key).
 

@@ -90,7 +90,8 @@ export type StatsTopLaunch = {
   symbol: string;
   trades: number;
   volume_usd: number;
-  holders: number;
+  /** null while the launch's transfer history is still indexing: a partial count is not a count of zero. */
+  holders: number | null;
   launched_at: string;
 };
 

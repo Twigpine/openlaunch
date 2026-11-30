@@ -22,8 +22,12 @@ type MockState = {
   // unreachable transport, so the RPC-outage path is exercised through viem
   // itself rather than a hand-rolled stub.
   transportOutage: boolean;
+  // When set, maybeDb() reports an unconfigured database, so readers take their unavailable/failure path.
+  dbUnavailable: boolean;
   // What getLaunchTotals' one aggregation over bb_launches returns: a row per (chain, quote).
   launchTotalsRows: { chain_id: number; quote: string; launches: bigint; trades: bigint; volume: string; burned: string; creators: string; volume_usd?: number; collected_usd?: number; burned_usd?: number; volume_unpriced?: string; collected_unpriced?: string; burned_unpriced?: string }[];
+  // What /api/stats' top-launches read returns (both the windowed and all-time queries).
+  statsTopRows: { chain_id: number; token: string; name: string; symbol: string; trades: number; volume_usd: number; holders: number; holders_synced_block: bigint | null; block_time: string }[];
   // What the B20 node (chain-mock's b20Client) answers to totalSupply(), per address; "fail" = that call fails, null = the node is down.
   b20Supply: Record<string, bigint | "fail"> | null;
   b20SupplyReads: number;
@@ -43,7 +47,9 @@ export function resetMock() {
     verifyShouldThrow: false,
     verifyResult: true,
     transportOutage: false,
+    dbUnavailable: false,
     launchTotalsRows: [],
+    statsTopRows: [],
     b20Supply: null,
     b20SupplyReads: 0,
   };
@@ -101,6 +107,11 @@ function fakeDb(strings: TemplateStringsArray, ...values: unknown[]): Promise<an
     return Promise.resolve(m.launchTotalsRows as any[]);
   }
 
+  // protocol stats: top launches, in both the windowed and all-time queries
+  if (sql.includes("ORDER BY volume_usd DESC, trades DESC")) {
+    return Promise.resolve(m.statsTopRows as any[]);
+  }
+
   // launcher lookup (issueNonce and applySignedEdit)
   if (sql.includes("FROM bb_launches") && sql.includes("launcher")) {
     const token = String(values[1]);
@@ -145,7 +156,7 @@ function fakeDb(strings: TemplateStringsArray, ...values: unknown[]): Promise<an
 };
 
 export function maybeDb(): any | null {
-  return fakeDb as any;
+  return getMock().dbUnavailable ? null : (fakeDb as any);
 }
 
 export function dbConfigured(): boolean {

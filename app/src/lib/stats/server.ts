@@ -1,6 +1,7 @@
 import "server-only";
 import { CHAIN_KEYS, chainIdOf, chainKeyOf, type ChainKey } from "@/lib/chainPublic";
 import { maybeDb } from "@/lib/db";
+import { SYNCED_FOREVER } from "@/lib/launchpad/holders";
 import { memo } from "@/lib/launchpad/memo";
 import {
   DEFAULT_STATS_WINDOW,
@@ -33,6 +34,7 @@ type TopRaw = {
   trades: number;
   volume_usd: number;
   holders: number;
+  holders_synced_block: bigint | null;
   block_time: string;
 };
 
@@ -85,7 +87,8 @@ function topLaunch(row: TopRaw): StatsTopLaunch | null {
     symbol: String(row.symbol),
     trades: Number(row.trades),
     volume_usd: Number(row.volume_usd) || 0,
-    holders: Number(row.holders) || 0,
+    // The same completion marker the watchlist uses: an unfinished backfill is not a holder count of zero.
+    holders: row.holders_synced_block !== null && BigInt(row.holders_synced_block) === SYNCED_FOREVER ? Number(row.holders) : null,
     launched_at: row.block_time,
   };
 }
@@ -166,16 +169,16 @@ export async function getProtocolStats(opts: { window?: StatsWindow; chain?: Cha
       since
         ? db<TopRaw[]>`
             SELECT s.chain_id, s.token, l.name, l.symbol, count(*)::int AS trades,
-                   coalesce(sum(s.usd), 0)::float8 AS volume_usd, l.holders, l.block_time
+                   coalesce(sum(s.usd), 0)::float8 AS volume_usd, l.holders, l.holders_synced_block, l.block_time
               FROM bb_launch_swaps s
               JOIN bb_launches l ON l.chain_id = s.chain_id AND l.token = s.token
              WHERE s.block_time >= ${since}::timestamptz ${chain ? db`AND s.chain_id = ${chainIdOf(chain)}` : db``}
-             GROUP BY s.chain_id, s.token, l.name, l.symbol, l.holders, l.block_time
+             GROUP BY s.chain_id, s.token, l.name, l.symbol, l.holders, l.holders_synced_block, l.block_time
              ORDER BY volume_usd DESC, trades DESC
              LIMIT 10`
         : db<TopRaw[]>`
             SELECT chain_id, token, name, symbol, (buys + sells)::int AS trades,
-                   volume_usd::float8 AS volume_usd, holders, block_time
+                   volume_usd::float8 AS volume_usd, holders, holders_synced_block, block_time
               FROM bb_launches
              WHERE true ${launchChain}
              ORDER BY volume_usd DESC, trades DESC

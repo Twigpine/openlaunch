@@ -21,6 +21,12 @@ export async function GET(req: Request): Promise<Response> {
   const stats = await getProtocolStatsCached(window, chain);
   const headers = { "cache-control": "no-store" };
 
+  // A CSV is handed to spreadsheets and reporting jobs: a header-only file from a failed read looks like a real,
+  // empty export. JSON keeps its documented `available: false` shape; CSV fails loudly instead.
+  if (format === "csv" && !stats.available) {
+    return new Response("stats unavailable\n", { status: 503, headers: { ...headers, "content-type": "text/plain; charset=utf-8" } });
+  }
+
   if (format === "csv") {
     return new Response(statsCsv(stats), {
       status: 200,

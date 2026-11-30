@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test, { beforeEach } from "node:test";
+import { getMock, resetMock } from "@/lib/db-mock";
 import { clearMemo } from "@/lib/launchpad/memo";
 import { GET } from "./route.ts";
 
@@ -7,7 +8,10 @@ function request(query = ""): Request {
   return new Request(`http://localhost/api/stats${query}`);
 }
 
-beforeEach(() => clearMemo());
+beforeEach(() => {
+  clearMemo();
+  resetMock();
+});
 
 test("GET returns the stats shape and defaults to 30d for unknown values", async () => {
   const res = await GET(request("?window=7d&chain=base"));
@@ -41,4 +45,19 @@ test("format=csv serves one header row and a download filename", async () => {
 
   const all = await GET(request("?format=csv"));
   assert.equal(all.headers.get("content-disposition"), 'attachment; filename="openlaunch-stats-30d.csv"');
+});
+
+test("CSV export fails loudly when the stats read is unavailable, but a healthy empty index exports 200", async () => {
+  getMock().dbUnavailable = true;
+  const outage = await GET(request("?window=all&format=csv"));
+  assert.equal(outage.status, 503, "a failed read must not look like an empty export");
+  assert.equal(outage.headers.get("cache-control"), "no-store");
+
+  getMock().dbUnavailable = false;
+  clearMemo(); // the failure was memoized under the same window/chain
+  const empty = await GET(request("?window=all&format=csv"));
+  assert.equal(empty.status, 200);
+  const lines = (await empty.text()).trimEnd().split("\n");
+  assert.equal(lines.length, 1, "a genuinely empty all-time index is a header-only CSV");
+  assert.match(lines[0], /^chain,day,launches/);
 });
