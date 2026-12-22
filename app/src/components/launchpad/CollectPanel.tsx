@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useLive } from "./LiveProvider";
 import { useConfig, useReadContracts } from "wagmi";
 import { useHydratedAccount } from "@/lib/useHydratedAccount";
 import { getPublicClient, getWalletClient } from "wagmi/actions";
@@ -55,6 +56,7 @@ export default function CollectPanel({
   ethUsd: number | null;
 }) {
   const router = useRouter();
+  const { refresh: refreshLive } = useLive();
   const config = useConfig();
   const { address, chainId } = useHydratedAccount();
   const CHAIN = CHAINS[chain];
@@ -105,6 +107,7 @@ export default function CollectPanel({
       if (receipt.status !== "success") throw new Error("Transaction reverted on-chain.");
       await fetch(`/api/launch/sync?chain=${chain}&tx=${hash}`, { method: "POST" }).catch(() => {});
       void mine.refetch();
+      refreshLive();
       router.refresh();
       toast({ kind: "collect", title: what === "collect" ? `Fees collected for ${symbol}` : "Claimed", sub: isBurnOnly ? "Burned on the spot" : "Paid to the beneficiaries" });
       setPhase({ k: "idle" });

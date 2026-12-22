@@ -657,3 +657,8 @@ ALTER TABLE bb_launch_swaps ADD COLUMN IF NOT EXISTS via_app boolean;
 -- the scoring rules a season runs on (score.rulesFor): a season keeps the version it was started with, so a rule
 -- added later never changes a season already running. Every season before this column scores on version 1
 ALTER TABLE bb_seasons ADD COLUMN IF NOT EXISTS rules_version integer NOT NULL DEFAULT 1;
+
+-- ── scan schedule (2026-12-22, lib/launchpad/syncSchedule.ts) ───────────────
+-- when a machine last claimed the chain's scan; NULL = never. Apart from last_run_at, which a finished run writes, so a
+-- scan that never finishes still shows as an old last_run_at
+ALTER TABLE bb_launch_sync_cursor ADD COLUMN IF NOT EXISTS claimed_at timestamptz;

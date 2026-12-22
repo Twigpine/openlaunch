@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { SELECTOR_MARGIN, byChainOrder, chunkList, fetchBySelectors, fetchLogsSplit, isRangeTooLarge, selectorCapFromError } from "./log-range.ts";
+import { SELECTOR_MARGIN, byChainOrder, chunkList, fetchBySelectors, fetchLogsSplit, joinedFetch, isRangeTooLarge, selectorCapFromError } from "./log-range.ts";
 
 test("isRangeTooLarge recognises the size refusals of Arc and Alchemy, through viem's cause chain", () => {
   assert.equal(isRangeTooLarge(new Error("request exceeded max allowed range: query exceeds max results 2000, retry with the range 21102592-21102595")), true);
@@ -129,4 +129,25 @@ test("byChainOrder merges slices back into block, then log-index order", () => {
   ];
   assert.deepEqual(byChainOrder(logs).map((l) => `${l.blockNumber}:${l.logIndex}`), ["10:2", "10:5", "12:0", "12:1"]);
   assert.equal(logs[0].blockNumber, 12n, "the input is not reordered in place");
+});
+
+test("a joined query over the cap in one block falls back to its separate queries, and only there", async () => {
+  // two addresses, 3 logs each in block 5 and none elsewhere; the node answers at most 4 logs a call
+  const calls: string[] = [];
+  const node = (who: string[]) => async (from: bigint, to: bigint) => {
+    calls.push(`${who.join("+")}:${from}-${to}`);
+    const logs = from <= 5n && to >= 5n ? who.flatMap((w) => [1, 2, 3].map((n) => `${w}${n}`)) : [];
+    if (logs.length > 4) throw new Error("query exceeds max results 4");
+    return logs;
+  };
+  const fetch = joinedFetch(node(["a", "b"]), [node(["a"]), node(["b"])]);
+  assert.deepEqual(await fetchLogsSplit(fetch, 4n, 7n), ["a1", "a2", "a3", "b1", "b2", "b3"]);
+  assert.deepEqual(calls.filter((c) => !c.startsWith("a+b")), ["a:5-5", "b:5-5"], "apart only for the one block that needs it");
+});
+
+test("a joined query's other failures are not retried apart", async () => {
+  let apart = 0;
+  const fetch = joinedFetch<string>(async () => { throw new Error("connection reset"); }, [async () => { apart++; return []; }]);
+  await assert.rejects(fetch(5n, 5n), /connection reset/);
+  assert.equal(apart, 0);
 });

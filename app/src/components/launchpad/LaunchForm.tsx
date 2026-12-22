@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ChartCandlestick, Check, CircleDollarSign, Coins, Globe, Rocket } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useLive } from "./LiveProvider";
 import { useBalance, useConfig, useReadContract, useSwitchChain } from "wagmi";
 import { useHydratedAccount } from "@/lib/useHydratedAccount";
 import { getPublicClient, getWalletClient } from "wagmi/actions";
@@ -170,6 +171,7 @@ async function firstBuy(ctx: FirstBuyCtx, tokenAddr: Address, launchHash: Hex, a
 /** `hypeUsd`: HYPE's live price (server, hypePrice.ts), filled into the static HYPE quote the way the server fills GITLAWB's. */
 export default function LaunchForm({ ethUsd, hypeUsd = null, initialChain = DEFAULT_CHAIN }: { ethUsd: number | null; hypeUsd?: number | null; initialChain?: ChainKey }) {
   const router = useRouter();
+  const { refresh: refreshLive } = useLive();
   const [chain, setChain] = useState<ChainKey>(initialChain);
   const cfg = launchpad(chain);
   const CHAIN = CHAINS[chain];
@@ -443,6 +445,7 @@ export default function LaunchForm({ ethUsd, hypeUsd = null, initialChain = DEFA
       await fetch(`/api/launch/sync?chain=${chain}&tx=${hash}`, { method: "POST" }).catch(() => {});
       if (buyHash) await fetch(`/api/launch/sync?chain=${chain}&tx=${buyHash}`, { method: "POST" }).catch(() => {});
       setPhase({ k: "done", hash, token });
+      refreshLive(); // the feed and totals show it now, not at the next poll
       toast({ kind: "launch", title: `${name.trim()} is live on ${CHAIN_LABEL}`, sub: "Liquidity locked forever. Taking you to your token.", chain, token, symbol: symbolClean, celebrate: true });
       if (bought !== null) toast({ kind: "buy", title: `You bought ${bought.exact ? "" : "about "}${fmtCompact(Number(bought.out) / 1e18)} ${symbolClean}`, sub: "Buy confirmed on " + CHAIN_LABEL, chain, token, symbol: symbolClean });
       if (buyProblem) toast({ kind: "info", title: "Launched, but the first buy did not go through", sub: `${buyProblem} You can buy on the token page.`, chain, token, symbol: symbolClean });

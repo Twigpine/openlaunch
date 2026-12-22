@@ -12,6 +12,9 @@ type NonceRow = {
 };
 
 type MockState = {
+  // Optional route-test dependencies; the defaults below keep existing edit tests unchanged.
+  query?: (sql: string, values: unknown[]) => Promise<unknown[]>;
+  publicClient?: object;
   nonceRows: Record<string, NonceRow>;
   launcherRows: Record<string, { launcher: string; name: string; symbol: string }>;
   metaInserted: boolean;
@@ -81,6 +84,8 @@ function restore(m: MockState, snap: { nonceRows: Record<string, NonceRow>; meta
 function fakeDb(strings: TemplateStringsArray, ...values: unknown[]): Promise<any[]> {
   const sql = strings.join("?");
   const m = getMock();
+
+  if (m.query) return m.query(sql, values);
 
   // An authenticated admin session for the reported-queue route tests; opt-in so the sign-in tests still see no row.
   if (m.adminSessionValid && sql.includes("FROM bb_admin_sessions") && sql.includes("token_hash")) {
@@ -165,6 +170,10 @@ function fakeDb(strings: TemplateStringsArray, ...values: unknown[]): Promise<an
   }
 };
 
+// postgres.js helpers the indexer uses inside its queries; the value is passed through as it is
+(fakeDb as any).json = (value: unknown) => value;
+(fakeDb as any).unsafe = (text: string) => text;
+
 export function maybeDb(): any | null {
   return fakeDb as any;
 }
@@ -177,4 +186,5 @@ export function db(): any {
   return fakeDb as any;
 }
 
+export { uniqueViolation, errMessage } from "./pg.ts";
 export type { Db };
