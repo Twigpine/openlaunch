@@ -33,7 +33,7 @@ test("catching up is the shortest wait and quiet the longest, on every chain", (
 test("a chain is claimed before it is polled, and one not due does no chain read and no heal", () => {
   const indexer = read("./indexer.ts");
   const poll = indexer.slice(indexer.indexOf("export async function pollAll()"), indexer.indexOf("/** One chain's heals and backfills"));
-  const claim = poll.indexOf("await (inFlight.has(c) ? Promise.resolve(true) : claimChain(c))");
+  const claim = poll.indexOf("const wait = inFlight.has(c) ? null : await claimChain(c)");
   assert.ok(claim > 0 && claim < poll.indexOf("out[c] = await pollLaunches(c)"));
   assert.match(poll, /if \(wait !== null\) \{\n\s*out\[c\] = \{ status: "skipped", reason: wait \};\n\s*return;/);
   assert.match(indexer, /UPDATE bb_launch_sync_cursor c SET claimed_at = now\(\)\n/, "a claim leaves last_run_at to the run that finishes");

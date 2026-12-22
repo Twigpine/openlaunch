@@ -777,7 +777,8 @@ export async function pollAll(): Promise<Record<string, LaunchSyncResult>> {
   await Promise.all(
     CONFIGURED_CHAINS.map(async (c) => {
       // a scan still running here is joined below, and must not use up the claim for the next one
-      const wait = await (inFlight.has(c) ? Promise.resolve(true) : claimChain(c)).then(
+      // (no await on that path: the scan could finish meanwhile, and the poll below would start one nobody claimed)
+      const wait = inFlight.has(c) ? null : await claimChain(c).then(
         (claimed) => (claimed ? null : NOT_DUE),
         (e) => {
           console.warn(`[launch-sync] claim ${c}:`, redactUrls(errMessage(e)));
