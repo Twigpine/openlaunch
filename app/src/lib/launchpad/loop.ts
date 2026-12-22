@@ -1,5 +1,5 @@
 import "server-only";
-import { pollAll } from "./indexer";
+import { NOT_DUE, pollAll } from "./indexer";
 import { recheckProfiles } from "@/lib/profiles/server";
 import { computePointsIfDue } from "@/lib/points/server";
 import { pairsTick } from "./pairsServer";
@@ -9,7 +9,7 @@ import { revaluePairBurns } from "./pairApplyServer";
 const DEFAULT_MS = 15_000;
 type G = typeof globalThis & { __launchSyncLoop?: NodeJS.Timeout };
 
-/** Start the in-process sync loop once per process: indexing every interval, plus the profile post re-check. */
+/** Start the in-process sync loop once per process: every interval, indexing the chains that are due (syncSchedule.ts), plus the profile post re-check. */
 export function startLaunchSyncLoop(): boolean {
   const g = globalThis as G;
   if (g.__launchSyncLoop) return false;
@@ -22,7 +22,7 @@ export function startLaunchSyncLoop(): boolean {
       for (const [chain, r] of Object.entries(all)) {
         if (r.status === "synced" && ((r.launches ?? 0) > 0 || (r.swaps ?? 0) > 0 || (r.fees ?? 0) > 0)) {
           console.log(`[launch-sync:${chain}] launches=${r.launches} swaps=${r.swaps} fees=${r.fees} to=${r.to} head=${r.head} caught_up=${r.caught_up}`);
-        } else if (r.status === "skipped" && !warned) {
+        } else if (r.status === "skipped" && r.reason !== NOT_DUE && !warned) {
           warned = true;
           console.warn(`[launch-sync:${chain}] skipped: ${r.reason}`);
         }
