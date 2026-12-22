@@ -55,8 +55,8 @@ export function barScale(wallets: number[]): number {
   return wallets.reduce((most, n) => (n > most ? n : most), 0);
 }
 
-/** A keyboard focus left on a card holds the order for this many polls, then lets go. */
-export const FOCUS_HOLD_POLLS = 3;
+/** A keyboard focus left on a card holds the order for this many polls (15 s each, live-timing.ts), then lets go. */
+export const FOCUS_HOLD_POLLS = 1;
 
 export type BoardHold = { pointer: boolean; focus: boolean; focusPolls: number };
 

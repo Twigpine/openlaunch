@@ -149,6 +149,10 @@ function fakeDb(strings: TemplateStringsArray, ...values: unknown[]): Promise<an
   }
 };
 
+// postgres.js helpers the indexer uses inside its queries; the value is passed through as it is
+(fakeDb as any).json = (value: unknown) => value;
+(fakeDb as any).unsafe = (text: string) => text;
+
 export function maybeDb(): any | null {
   return fakeDb as any;
 }
@@ -161,4 +165,5 @@ export function db(): any {
   return fakeDb as any;
 }
 
+export { uniqueViolation, errMessage } from "./pg.ts";
 export type { Db };

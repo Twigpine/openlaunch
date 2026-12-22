@@ -1,5 +1,6 @@
 import "server-only";
 import { NOT_DUE, pollAll } from "./indexer";
+import { forgetLiveIfNew } from "./liveCache";
 import { recheckProfiles } from "@/lib/profiles/server";
 import { computePointsIfDue } from "@/lib/points/server";
 import { pairsTick } from "./pairsServer";
@@ -20,6 +21,7 @@ export function startLaunchSyncLoop(): boolean {
     try {
       const all = await pollAll();
       for (const [chain, r] of Object.entries(all)) {
+        forgetLiveIfNew(r);
         if (r.status === "synced" && ((r.launches ?? 0) > 0 || (r.swaps ?? 0) > 0 || (r.fees ?? 0) > 0)) {
           console.log(`[launch-sync:${chain}] launches=${r.launches} swaps=${r.swaps} fees=${r.fees} to=${r.to} head=${r.head} caught_up=${r.caught_up}`);
         } else if (r.status === "skipped" && r.reason !== NOT_DUE && !warned) {

@@ -65,6 +65,7 @@ test("the feed query clamps with the same helper as the parser and the memo key"
   assert.equal(clampFeedOffset(1e20), FEED_POSTS_MAX_OFFSET, "a huge offset never reaches Postgres as a non-bigint");
   const server = readFileSync(new URL("./postsServer.ts", import.meta.url), "utf8");
   assert.match(server, /OFFSET \$\{clampFeedOffset\(offset\)\}/);
-  const live = readFileSync(new URL("../../app/api/launch/live/route.ts", import.meta.url), "utf8");
-  assert.match(live, /memo\(feedPostsKey\(0\), 2_000, \(\) => listFeed\(FEED_POSTS_LIMIT, 0\)\)/, "live and /api/posts share one feed-posts entry");
+  const route = (path: string) => readFileSync(new URL(`../../app/api/${path}/route.ts`, import.meta.url), "utf8");
+  assert.match(route("launch/live"), /livePosts\(\)/);
+  assert.match(route("posts"), /livePosts\(offset\)/, "live and /api/posts share one feed-posts entry");
 });
