@@ -20,16 +20,23 @@ primary_region = 'iad'
   release_command = 'node scripts/migrate.mjs'
 
 [env]
-  # In-process launchpad indexer (Fly has no cron). Single always-on machine.
+  # In-process launchpad indexer (Fly has no cron). It runs on every started machine, so each one costs RPC calls.
   LAUNCH_SYNC_LOOP = '1'
-  LAUNCH_SYNC_INTERVAL_MS = '15000'
+  LAUNCH_SYNC_INTERVAL_MS = '30000'
 
 [http_service]
   internal_port = 3000
   force_https = true
-  auto_stop_machines = 'off'
+  # One machine always runs (the indexer lives in it, so never 0). The second is started by the proxy when the first is
+  # over soft_limit, and stopped again when it is no longer needed.
+  auto_stop_machines = 'stop'
   auto_start_machines = true
-  min_machines_running = 2
+  min_machines_running = 1
+
+  [http_service.concurrency]
+    type = 'requests'
+    soft_limit = 50
+    hard_limit = 200
 
   [[http_service.checks]]
     interval = '15s'
@@ -38,7 +45,8 @@ primary_region = 'iad'
     method = 'GET'
     path = '/api/health'
 
-# Dedicated core: shared-cpu-2x ran above its CPU baseline and got throttled (health checks flapping, 2026-10-01).
+# A shared vCPU is guaranteed 6.25% of a core, so 4x may use 25% for good and burst above it. In December 2026 each app
+# machine averaged about 11% of a core. Not 2x (12.5%): it was throttled and its health checks flapped (2026-10-01).
 [[vm]]
-  size = 'performance-1x'
+  size = 'shared-cpu-4x'
   memory = '2gb'
