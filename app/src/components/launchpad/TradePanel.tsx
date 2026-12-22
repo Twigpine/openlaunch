@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
+import { useLive } from "./LiveProvider";
 import { useBalance, useConfig, useReadContract, useSwitchChain } from "wagmi";
 import { useHydratedAccount } from "@/lib/useHydratedAccount";
 import { getPublicClient, getWalletClient } from "wagmi/actions";
@@ -67,6 +68,7 @@ export default function TradePanel({ chain, token, symbol, poolKey, poolId, feeR
   const quoteUsd = quoteUsdOf(quote, ethUsd);
   const fmtQ = (raw: bigint) => `${fmtQuoteUnits(units(raw, quote.decimals), quote.decimals)} ${quote.symbol}`;
   const router = useRouter();
+  const { refresh: refreshLive } = useLive();
   const config = useConfig();
   const { address, isConnected, chainId } = useHydratedAccount();
   const { switchChainAsync, isPending: switching } = useSwitchChain();
@@ -241,6 +243,7 @@ export default function TradePanel({ chain, token, symbol, poolKey, poolId, feeR
       void qbal.refetch();
       void tok.refetch();
       onTraded?.();
+      refreshLive(); // the feed, chart and totals show it now, not at the next poll
       router.refresh();
     } catch (err) {
       setPhase({ k: "error", message: friendlyError(err, tradeSlippageBps !== null ? { slippagePct: tradeSlippageBps / 100 } : {}) });

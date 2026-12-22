@@ -1,4 +1,5 @@
 import type { ChainKey } from "@/lib/chainPublic";
+import { LIVE_POLL_MS } from "./live-timing";
 import type { FeedItem } from "./queries";
 
 export type ToastDetail = { kind: "launch" | "buy" | "sell" | "collect" | "info"; title: string; sub?: string; chain?: ChainKey; token?: string; symbol?: string; image?: string | null; celebrate?: boolean };
@@ -13,8 +14,8 @@ export const TOAST_EXIT_MS = 350;
  * a busy stream gets: 10 keeps everything on screen within about a minute of happening. The newest are kept.
  */
 export const MAX_PENDING_ACTIVITY = 10;
-/** Polls run every 5s and pause while the tab is hidden; a longer silence between server times means activity was missed. */
-export const FEED_GAP_MS = 30_000;
+/** Polls pause while the tab is hidden; a silence of four polls between server times means activity was missed. One lost poll does not. */
+export const FEED_GAP_MS = 4 * LIVE_POLL_MS;
 
 export function createToastQueue(): ToastQueue {
   return { active: null, pending: [], hover: false, focus: false };

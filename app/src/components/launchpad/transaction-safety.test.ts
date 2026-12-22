@@ -92,7 +92,7 @@ for (const status of ["reverted", "success"]) {
         getPublicClient: () => ({ simulateContract: async () => ({ request: {} }), waitForTransactionReceipt: async () => ({ status }) }),
         getWalletClient: async () => ({ writeContract: async () => "0xhash" }),
         fetch: async () => { effects.push("sync"); },
-        mine: { refetch: () => effects.push("balance") }, router: { refresh: () => effects.push("refresh") },
+        mine: { refetch: () => effects.push("balance") }, router: { refresh: () => effects.push("refresh") }, refreshLive: () => effects.push("live"),
         toast: () => effects.push("success toast"), friendlyError: (error: Error) => error.message,
       });
       await send(what);
@@ -101,7 +101,7 @@ for (const status of ["reverted", "success"]) {
         assert.equal(phases.at(-1)?.k, "error");
         assert.equal(phases.at(-1)?.message, "Transaction reverted on-chain.");
       } else {
-        assert.deepEqual(effects, ["sync", "balance", "refresh", "success toast"]);
+        assert.deepEqual(effects, ["sync", "balance", "live", "refresh", "success toast"]);
         assert.equal(phases.at(-1)?.k, "idle");
       }
     }

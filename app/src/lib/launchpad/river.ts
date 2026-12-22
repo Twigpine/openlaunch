@@ -9,7 +9,7 @@ import type { FeedItem } from "./queries";
 export const RIVER_WINDOW_MS = 30 * 60_000;
 /** Gridlines, in minutes ago. */
 export const RIVER_TICKS = [5, 10, 15, 20, 25] as const;
-/** Upper bound on marks held at once. The live poll delivers the newest 24 every five seconds. */
+/** Upper bound on marks held at once. Each live poll delivers the newest 24. */
 export const RIVER_MAX_ITEMS = 240;
 /** Field heights in px. The compact field (phones) scales marks by COMPACT_SCALE. */
 export const RIVER_HEIGHT = { wide: 240, compact: 168 } as const;

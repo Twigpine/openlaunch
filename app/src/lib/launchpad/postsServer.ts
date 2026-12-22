@@ -5,7 +5,8 @@ import { CHAIN_KEY_PATTERN, DEFAULT_CHAIN, chainIdOf, chainKeyOf, type ChainKey 
 import { maybeDb, type Db } from "@/lib/db";
 import { ERC20_MIN_ABI } from "./abi";
 import { AUTO_HIDE_REPORTS, POST_DAILY_MAX, POST_MIN_GAP_MS, buildModMessage, buildPostMessage, buildReportMessage, canPostNow, holderTag, isReportReason, tsFresh, validateBody, type ModAction, type Tag } from "./posts";
-import { clampFeedOffset } from "./posts-paging";
+import { FEED_POSTS_PREFIX, clampFeedOffset } from "./posts-paging";
+import { forgetMemoPrefix } from "./memo";
 import { rateLimited } from "@/lib/rateLimit";
 
 /** Mute targets: `token:<chain>:<address>`. */
@@ -176,6 +177,7 @@ export async function createPost(p: { chain: ChainKey; token: string; wallet: st
       RETURNING id, chain_id, token, wallet, parent_id, body, tag, created_at, reports, hidden`;
     return { ok: true as const, post: shape(row) };
   });
+  if (result.ok) forgetFeedPosts(); // the next feed read on this machine has the new post
   if (result.ok) void db`DELETE FROM bb_post_nonces WHERE created_at < now() - interval '1 hour'`.catch(() => {});
   return result;
 }
@@ -208,7 +210,13 @@ export async function reportPost(p: { postId: unknown; wallet: string; reason: u
   const n = Number(c.n);
   const hide = n >= AUTO_HIDE_REPORTS;
   await db`UPDATE bb_posts SET reports = ${n}, hidden = CASE WHEN ${hide} AND hidden_by IS NULL THEN true ELSE hidden END, hidden_by = CASE WHEN ${hide} AND hidden_by IS NULL THEN 'auto' ELSE hidden_by END WHERE id = ${postId}`;
+  if (hide) forgetFeedPosts();
   return { ok: true, hidden: hide };
+}
+
+/** Drop every cached page of the global feed: a new or hidden post also moves the posts on the pages after it. */
+export function forgetFeedPosts(): void {
+  forgetMemoPrefix(FEED_POSTS_PREFIX);
 }
 
 /** Creator mute/unmute of their own token, or admin hide/unhide of a post. */
@@ -251,6 +259,7 @@ export async function moderate(p: { action: unknown; target: unknown; wallet: st
     const id = Number(p.target.slice(5));
     const rows = await db<{ id: number }[]>`UPDATE bb_posts SET hidden = ${action === "hide"}, hidden_by = ${action === "hide" ? wallet : null} WHERE id = ${id} RETURNING id`;
     if (rows.length === 0) return fail("post not found", 404);
+    forgetFeedPosts(); // a hidden post leaves this machine's feed at once
   }
   return { ok: true };
 }
