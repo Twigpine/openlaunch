@@ -4,7 +4,7 @@ import { b20RpcUrl, rpcUrl } from "@/lib/chain";
 import { clientIp, readJsonValue, readTextLimited } from "@/lib/http";
 import { responseHasB20Error } from "@/lib/launchpad/baseStocks";
 import { CHAINS, DEFAULT_CHAIN, isChainKey } from "@/lib/chainPublic";
-import { takeToken } from "@/lib/rateLimit";
+import { takeSharedToken, takeToken } from "@/lib/rateLimit";
 import { upstreamStatus } from "@/lib/rpc-proxy";
 
 export const runtime = "nodejs";
@@ -119,7 +119,7 @@ export async function POST(req: Request) {
   const perSecond = allClientsPerSecond();
   // the burst always fits one full batch, however low the rate is set
   const burst = Math.max(MAX_BATCH, perSecond * ALL_CLIENTS_BURST_SECONDS);
-  if (!takeToken("rpc:all-clients", burst, perSecond, Date.now(), forward.length)) {
+  if (!takeSharedToken("rpc:all-clients", burst, perSecond, Date.now(), forward.length)) {
     return tooMany("The network is busy. Try again in a moment.", 1);
   }
   try {

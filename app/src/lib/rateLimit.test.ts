@@ -9,7 +9,7 @@ import {
   rateLimitSizesForTests,
   rateLimited,
   resetRateLimitsForTests,
-  takeToken,
+  takeSharedToken, takeToken,
 } from "./rateLimit.ts";
 
 test("fixed-window limiter isolates keys and blocks past the limit", () => {
@@ -115,4 +115,14 @@ test("refused takes on new keys keep the token map bounded too", () => {
   // a cost over the cap is refused on a brand-new key
   for (let i = 0; i < MAX_TOKEN_BUCKETS + 50; i++) assert.equal(takeToken(`refused-${i}`, 1, 0.001, 1_000, 2), false);
   assert.ok(rateLimitSizesForTests().tokens <= MAX_TOKEN_BUCKETS);
+});
+
+test("a flood of new clients cannot reset a spent shared budget", () => {
+  resetRateLimitsForTests();
+  assert.equal(takeSharedToken("all", 10, 1, 1_000, 10), true);
+  for (let i = 0; i < MAX_TOKEN_BUCKETS + 50; i++) takeToken(`flood-${i}`, 1, 0.001, 1_000);
+  assert.equal(takeSharedToken("all", 10, 1, 1_000), false, "still spent");
+  assert.equal(takeSharedToken("all", 10, 1, 3_000, 3), false, "two seconds refill two, and a refusal spends nothing");
+  assert.equal(takeSharedToken("all", 10, 1, 3_000, 2), true);
+  assert.equal(rateLimitSizesForTests().tokens, MAX_TOKEN_BUCKETS, "and it takes no client's place");
 });

@@ -15,6 +15,9 @@ type TokenBucket = { tokens: number; at: number; cap: number; refillPerSecond: n
 
 const buckets = new Map<string, Bucket>();
 const tokenBuckets = new Map<string, TokenBucket>();
+// Budgets every client draws on together. Apart from the per-client map, whose eviction would hand a spent one a fresh
+// burst; its keys are fixed names in our own code, never a caller's, so it needs no bound.
+const sharedBuckets = new Map<string, TokenBucket>();
 
 /** Expired first, then oldest (Map insertion order) until the map fits. Exported for tests. */
 export function pruneRateBuckets(map: Map<string, Bucket>, now: number, max: number): void {
@@ -51,20 +54,33 @@ export function rateLimited(key: string, max = 10, windowMs = 60_000): boolean {
  */
 export function takeToken(key: string, cap: number, refillPerSecond: number, now = Date.now(), cost = 1): boolean {
   const b = tokenBuckets.get(key) ?? { tokens: cap, at: now, cap, refillPerSecond };
+  const ok = draw(b, cap, refillPerSecond, now, cost);
+  // Keep a throttled key away from the eviction edge too: a flood of one-shot keys must not reset it.
+  tokenBuckets.delete(key);
+  tokenBuckets.set(key, b);
+  // after the take, so a bucket just drawn from is not full and stays; on every path, so refused takes on new keys
+  // cannot grow the map past its bound either (a refused new bucket is full, carries no state, and may go)
+  if (tokenBuckets.size > MAX_TOKEN_BUCKETS) pruneTokenBuckets(tokenBuckets, now, MAX_TOKEN_BUCKETS - 1);
+  return ok;
+}
+
+/** `takeToken` for a budget all clients share: never evicted. `key` must be a fixed name, never anything from a request. */
+export function takeSharedToken(key: string, cap: number, refillPerSecond: number, now = Date.now(), cost = 1): boolean {
+  const b = sharedBuckets.get(key) ?? { tokens: cap, at: now, cap, refillPerSecond };
+  sharedBuckets.set(key, b);
+  return draw(b, cap, refillPerSecond, now, cost);
+}
+
+/** Refill a bucket up to `now`, then take `cost` tokens, all or none. */
+function draw(b: TokenBucket, cap: number, refillPerSecond: number, now: number, cost: number): boolean {
   b.cap = cap;
   b.refillPerSecond = refillPerSecond;
   // a clock that steps back (an NTP correction) refills nothing rather than draining the bucket
   b.tokens = Math.min(cap, b.tokens + (Math.max(0, now - b.at) / 1000) * refillPerSecond);
   b.at = Math.max(now, b.at);
-  // Keep a throttled key away from the eviction edge too: a flood of one-shot keys must not reset it.
-  tokenBuckets.delete(key);
-  tokenBuckets.set(key, b);
-  const ok = b.tokens >= cost;
-  if (ok) b.tokens -= cost;
-  // after the take, so a bucket just drawn from is not full and stays; on every path, so refused takes on new keys
-  // cannot grow the map past its bound either (a refused new bucket is full, carries no state, and may go)
-  if (tokenBuckets.size > MAX_TOKEN_BUCKETS) pruneTokenBuckets(tokenBuckets, now, MAX_TOKEN_BUCKETS - 1);
-  return ok;
+  if (b.tokens < cost) return false;
+  b.tokens -= cost;
+  return true;
 }
 
 /** Fully refilled buckets carry no state and go first; then oldest. Exported for tests. */
@@ -85,6 +101,7 @@ export function pruneTokenBuckets(map: Map<string, TokenBucket>, now: number, ma
 export function resetRateLimitsForTests(): void {
   buckets.clear();
   tokenBuckets.clear();
+  sharedBuckets.clear();
 }
 
 /** Test-only: current bucket counts. */

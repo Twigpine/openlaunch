@@ -98,7 +98,7 @@ test("the RPC proxy caps its request and response, and its token bucket is bound
   assert.match(src, /takeToken\(client, CLIENT_BURST, CLIENT_PER_S\)\) return tooMany/);
   assert.match(src, /takeToken\(client, CLIENT_BURST, CLIENT_PER_S, Date\.now\(\), forward\.length - 1\)\) return tooMany/);
   // and every forwarded call comes out of the budget shared by all clients
-  assert.match(src, /takeToken\("rpc:all-clients", burst, perSecond, Date\.now\(\), forward\.length\)/);
+  assert.match(src, /takeSharedToken\("rpc:all-clients", burst, perSecond, Date\.now\(\), forward\.length\)/);
   assert.doesNotMatch(src, /buckets\.clear/);
 });
 
