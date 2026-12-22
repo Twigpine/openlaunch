@@ -43,9 +43,12 @@ export function parseFeedPaging(query: { offset?: unknown }): { offset: number }
   return { offset: clampFeedOffset(blank ? NaN : Number(query.offset)) };
 }
 
+/** Every page of the global feed is cached under this prefix. */
+export const FEED_POSTS_PREFIX = "feed-posts:";
+
 /** Memo key for a feed page. The offset is clamped first so `-5`, `1.9` and `9999999999` cannot each mint a distinct hot key. */
 export function feedPostsKey(offset: number): string {
-  return `feed-posts:${clampFeedOffset(offset)}`;
+  return `${FEED_POSTS_PREFIX}${clampFeedOffset(offset)}`;
 }
 
 /** Cursor for the next page: oldest id on a full page, else null (no more). */

@@ -24,7 +24,7 @@ export function liveList(o: FirstPage) {
   return memo(`${PREFIX}list:${key}`, LIVE_TTL_MS, () => listLaunchesPage({ ...o, offset: 0 }));
 }
 
-/** The newest posts across all tokens. Writes drop the first page themselves (postsServer.ts). */
+/** The newest posts across all tokens. Writes drop every page themselves (postsServer.ts). */
 export const livePosts = (offset = 0) => memo(feedPostsKey(offset), LIVE_TTL_MS, () => listFeed(FEED_POSTS_LIMIT, offset));
 
 /** After indexing: when it wrote anything new, the next live read on this machine is fresh. */

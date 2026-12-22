@@ -4,6 +4,7 @@ import { after, beforeEach, test } from "node:test";
 import { getMock, resetMock } from "../db-mock.ts";
 import { LIVE_TTL_MS } from "./live-timing.ts";
 import { forgetLiveIfNew, liveFeed, liveList, livePosts, liveTotals } from "./liveCache.ts";
+import { forgetFeedPosts } from "./postsServer.ts";
 import { clearMemo, forgetMemoPrefix, memo } from "./memo.ts";
 
 // the stock registries and prices the reads load on the side: never from the network here
@@ -56,6 +57,17 @@ test("anything new indexed drops the live reads at once, and an empty scan keeps
   assert.equal(await cost(() => livePosts()), 0, "posts are not indexed from the chain");
 });
 
+test("a post written or hidden drops every cached page of the feed, not only the first", async () => {
+  await livePosts();
+  await livePosts(30);
+  await liveFeed(2500);
+  assert.equal(await cost(() => livePosts(30)), 0);
+  forgetFeedPosts();
+  assert.ok((await cost(() => livePosts())) > 0);
+  assert.ok((await cost(() => livePosts(30))) > 0);
+  assert.equal(await cost(() => liveFeed(2500)), 0, "trades are not posts");
+});
+
 test("a database error is not cached", async () => {
   // the feed's own reads alone: the ones it starts in the background outlive this test
   getMock().query = async (sql) => { if (/FROM bb_launch(es|_swaps)/.test(sql)) throw new Error("db down"); return []; };
@@ -83,7 +95,7 @@ test("every page load and live endpoint reads through the shared entries, and wr
   }
   assert.match(read("app/api/launch/sync/route.ts"), /forgetLiveIfNew\(r\)/);
   assert.match(read("lib/launchpad/loop.ts"), /forgetLiveIfNew\(r\)/);
-  assert.equal(read("lib/launchpad/postsServer.ts").match(/forgetMemo\(feedPostsKey\(0\)\)/g)?.length, 3, "a new post, a reported one hidden, a moderated one");
+  assert.equal(read("lib/launchpad/postsServer.ts").match(/^.*\bforgetFeedPosts\(\);/gm)?.length, 3, "a new post, a reported one hidden, a moderated one");
   for (const panel of ["TradePanel", "LaunchForm", "CollectPanel"]) {
     const src = read(`components/launchpad/${panel}.tsx`);
     assert.ok(src.lastIndexOf("refreshLive();") > src.lastIndexOf("/api/launch/sync?"), `${panel} asks for a poll once its transaction is indexed`);

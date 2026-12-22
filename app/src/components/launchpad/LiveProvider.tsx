@@ -93,7 +93,7 @@ export default function LiveProvider({ initial, children }: { initial: Omit<Live
 
   useEffect(() => {
     const t = setInterval(() => void tick(), LIVE_POLL_MS);
-    const onVis = () => void tick();
+    const onVis = () => void tick(true); // asked for: a refresh dropped while hidden must not be lost to a poll still running
     document.addEventListener("visibilitychange", onVis);
     return () => {
       clearInterval(t);

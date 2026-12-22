@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { createLivePoll } from "./live-poll.ts";
 import { LIVE_POLL_MS, LIVE_TTL_MS } from "./live-timing.ts";
@@ -45,6 +46,19 @@ test("a hidden tab never polls, not even for a poll already asked for", async ()
   h.state.visible = false;
   await h.finish();
   assert.equal(h.state.runs, 1);
+});
+
+test("a refresh dropped while the tab was hidden is made up for when it is seen again during a poll", async () => {
+  const h = harness();
+  void h.poll();
+  h.state.visible = false;
+  await h.poll(true); // the transaction's own refresh
+  h.state.visible = true;
+  void h.poll(true); // the visibility handler
+  await h.finish();
+  assert.equal(h.state.runs, 2);
+  const provider = readFileSync(new URL("../../components/launchpad/LiveProvider.tsx", import.meta.url), "utf8");
+  assert.match(provider, /const onVis = \(\) => void tick\(true\);/);
 });
 
 test("a run that throws does not stop later polls", async () => {
