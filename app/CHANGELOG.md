@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.1.2](https://github.com/Twigpine/openlaunch/compare/v1.1.1...v1.1.2) (2026-12-22)
+
+
+### Bug fixes
+
+* **api:** harden launch read paths — meta error shape, bounded holder swaps, finite count formatting ([#83](https://github.com/Twigpine/openlaunch/issues/83)) ([8571bcb](https://github.com/Twigpine/openlaunch/commit/8571bcbcc4bdfe7a12f07a04c7c593e453ff9305))
+* **api:** harden presence + reported read paths and trust share formatting ([#84](https://github.com/Twigpine/openlaunch/issues/84)) ([e679c44](https://github.com/Twigpine/openlaunch/commit/e679c44ed62c5a20efe6cc1bb5be349b53de3f77))
+* **rpc:** limit how many provider calls visitors can make ([#171](https://github.com/Twigpine/openlaunch/issues/171)) ([500c33c](https://github.com/Twigpine/openlaunch/commit/500c33ccfcd857c3efad0d44cf883b29c665fe35))
+
 ## [1.1.1](https://github.com/Twigpine/openlaunch/compare/v1.1.0...v1.1.1) (2026-12-22)
 
 
