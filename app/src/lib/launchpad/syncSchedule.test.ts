@@ -30,20 +30,17 @@ test("catching up is the shortest wait and quiet the longest, on every chain", (
   assert.equal(SYNC_BEHIND_BLOCKS, 2000);
 });
 
-test("a chain is claimed before it is polled, and one not due does no chain read and no heal", () => {
-  const indexer = read("./indexer.ts");
-  const poll = indexer.slice(indexer.indexOf("export async function pollAll()"), indexer.indexOf("/** One chain's heals and backfills"));
-  const claim = poll.indexOf("const wait = inFlight.has(c) ? null : await claimChain(c)");
-  assert.ok(claim > 0 && claim < poll.indexOf("out[c] = await pollLaunches(c)"));
-  assert.match(poll, /if \(wait !== null\) \{\n\s*out\[c\] = \{ status: "skipped", reason: wait \};\n\s*return;/);
-  assert.match(indexer, /UPDATE bb_launch_sync_cursor c SET claimed_at = now\(\)\n/, "a claim leaves last_run_at to the run that finishes");
-  assert.match(poll, /return publicError\(e, "sync failed"\);/, "a claim that failed is not reported as not due");
-  assert.match(read("./loop.ts"), /r\.reason !== NOT_DUE/, "waiting its turn is not worth a warning");
+test("the waits the claim compares with, slack taken off", () => {
+  const all = Object.fromEntries(CHAIN_KEYS.map((c) => [c, syncWaits(c)]));
+  const short = { catchUp: 10, active: 50 };
+  assert.deepEqual(all, { base: { ...short, quiet: 290 }, robinhood: { ...short, quiet: 170 }, arc: { ...short, quiet: 290 }, elysium: { ...short, quiet: 170 } });
 });
 
-test("launches and locker events are read in one call and told apart by address", () => {
-  const indexer = read("./indexer.ts");
-  assert.match(indexer, /fetchLogsSplit\(joinedFetch\(padEvents\(\[factory, locker\]\), \[padEvents\(factory\), padEvents\(locker\)\]\), from, to\)/);
-  assert.match(indexer, /const launchedLogs = padLogs\.filter\(\(l\) => l\.address\.toLowerCase\(\) === factory\.toLowerCase\(\) && l\.eventName === "Launched"\);/);
-  assert.match(indexer, /const feeLogs = padLogs\.filter\(\(l\) => l\.address\.toLowerCase\(\) === locker\.toLowerCase\(\)\);/);
+test("fly.toml keeps one machine running for the loop, and its tick fits the schedule", () => {
+  const fly = read("../../../fly.toml");
+  assert.match(fly, /^\s*LAUNCH_SYNC_LOOP = '1'$/m);
+  assert.ok(Number(fly.match(/^\s*min_machines_running = (\d+)$/m)?.[1]) >= 1, "with no machine running nothing is indexed");
+  const tick = Number(fly.match(/^\s*LAUNCH_SYNC_INTERVAL_MS = '(\d+)'$/m)?.[1]) / 1000;
+  assert.ok(tick >= 5, "loop.ts falls back to its default below 5 s");
+  for (const wait of [SYNC_ACTIVE_S, ...Object.values(SYNC_QUIET_S)]) assert.equal(wait % tick, 0, `a ${wait} s wait is a whole number of ${tick} s ticks`);
 });

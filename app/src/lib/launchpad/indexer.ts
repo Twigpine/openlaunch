@@ -381,7 +381,7 @@ async function applyRange(db: Db, chain: ChainKey, from: bigint, to: bigint): Pr
   const padEvents = (address: Address | Address[]) => (f: bigint, t: bigint) => client.getLogs({ address, events: [LAUNCHED_EVENT, ...LOCKER_EVENTS], fromBlock: f, toBlock: t });
   const padLogs = await fetchLogsSplit(joinedFetch(padEvents([factory, locker]), [padEvents(factory), padEvents(locker)]), from, to);
   const launchedLogs = padLogs.filter((l) => l.address.toLowerCase() === factory.toLowerCase() && l.eventName === "Launched");
-  const feeLogs = padLogs.filter((l) => l.address.toLowerCase() === locker.toLowerCase());
+  const feeLogs = padLogs.filter((l) => l.address.toLowerCase() === locker.toLowerCase() && l.eventName !== "Launched");
   for (const l of launchedLogs) if (await applyLaunched(db, chain, l as unknown as Log & { args: Launched })) launches++;
 
   const { poolToToken, tokenIdToToken, tokenQuote } = await poolMaps(db, chain);
