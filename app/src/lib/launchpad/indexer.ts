@@ -8,7 +8,7 @@ import { CONFIGURED_CHAINS, DEAD, launchpad, listedQuoteAddresses } from "./conf
 import { validDecimals } from "./unlisted-quote";
 import { DEAD_ADDR, ZERO_ADDR } from "./holders";
 import { SYNC_CHUNK_BLOCKS, SYNC_MAX_CHUNKS_PER_CALL, syncOverlapBlocks } from "@/lib/config";
-import { byChainOrder, fetchBySelectors, fetchLogsSplit, isRangeTooLarge } from "./log-range";
+import { byChainOrder, fetchBySelectors, fetchLogsSplit, isRangeTooLarge, joinedFetch } from "./log-range";
 import { publicError, redactUrls } from "./redact";
 import { setBounded } from "./boundedMap";
 import { planTraderHeal, type HealSwapRow, type TraderHealCursor } from "./traderHeal";
@@ -378,7 +378,8 @@ async function applyRange(db: Db, chain: ChainKey, from: bigint, to: bigint): Pr
 
   // every range goes through fetchLogsSplit: a node that caps results per call (Arc: 2000) gets the range halved until it answers
   // the factory's and the locker's events in one call: both are rare, and every call is charged whether or not it finds any
-  const padLogs = await fetchLogsSplit((f, t) => client.getLogs({ address: [factory, locker], events: [LAUNCHED_EVENT, ...LOCKER_EVENTS], fromBlock: f, toBlock: t }), from, to);
+  const padEvents = (address: Address | Address[]) => (f: bigint, t: bigint) => client.getLogs({ address, events: [LAUNCHED_EVENT, ...LOCKER_EVENTS], fromBlock: f, toBlock: t });
+  const padLogs = await fetchLogsSplit(joinedFetch(padEvents([factory, locker]), [padEvents(factory), padEvents(locker)]), from, to);
   const launchedLogs = padLogs.filter((l) => l.address.toLowerCase() === factory.toLowerCase() && l.eventName === "Launched");
   const feeLogs = padLogs.filter((l) => l.address.toLowerCase() === locker.toLowerCase());
   for (const l of launchedLogs) if (await applyLaunched(db, chain, l as unknown as Log & { args: Launched })) launches++;
@@ -775,12 +776,15 @@ export async function pollAll(): Promise<Record<string, LaunchSyncResult>> {
   const out: Record<string, LaunchSyncResult> = {};
   await Promise.all(
     CONFIGURED_CHAINS.map(async (c) => {
-      const claimed = await claimChain(c).catch((e) => {
-        console.warn(`[launch-sync] claim ${c}:`, redactUrls(errMessage(e)));
-        return false;
-      });
-      if (!claimed) {
-        out[c] = { status: "skipped", reason: NOT_DUE };
+      const wait = await claimChain(c).then(
+        (claimed) => (claimed ? null : NOT_DUE),
+        (e) => {
+          console.warn(`[launch-sync] claim ${c}:`, redactUrls(errMessage(e)));
+          return publicError(e, "sync failed"); // a failed claim is a failure, never "not due"
+        },
+      );
+      if (wait !== null) {
+        out[c] = { status: "skipped", reason: wait };
         return;
       }
       // the reason is returned by POST /api/launch/sync, unauthenticated: the first line alone, never the request or the

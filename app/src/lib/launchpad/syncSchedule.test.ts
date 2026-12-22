@@ -35,13 +35,14 @@ test("a chain is claimed before it is polled, and one not due does no chain read
   const poll = indexer.slice(indexer.indexOf("export async function pollAll()"), indexer.indexOf("/** One chain's heals and backfills"));
   const claim = poll.indexOf("await claimChain(c)");
   assert.ok(claim > 0 && claim < poll.indexOf("out[c] = await pollLaunches(c)"));
-  assert.match(poll, /if \(!claimed\) \{\n\s*out\[c\] = \{ status: "skipped", reason: NOT_DUE \};\n\s*return;/);
+  assert.match(poll, /if \(wait !== null\) \{\n\s*out\[c\] = \{ status: "skipped", reason: wait \};\n\s*return;/);
+  assert.match(poll, /return publicError\(e, "sync failed"\);/, "a claim that failed is not reported as not due");
   assert.match(read("./loop.ts"), /r\.reason !== NOT_DUE/, "waiting its turn is not worth a warning");
 });
 
 test("launches and locker events are read in one call and told apart by address", () => {
   const indexer = read("./indexer.ts");
-  assert.match(indexer, /address: \[factory, locker\], events: \[LAUNCHED_EVENT, \.\.\.LOCKER_EVENTS\]/);
+  assert.match(indexer, /fetchLogsSplit\(joinedFetch\(padEvents\(\[factory, locker\]\), \[padEvents\(factory\), padEvents\(locker\)\]\), from, to\)/);
   assert.match(indexer, /const launchedLogs = padLogs\.filter\(\(l\) => l\.address\.toLowerCase\(\) === factory\.toLowerCase\(\) && l\.eventName === "Launched"\);/);
   assert.match(indexer, /const feeLogs = padLogs\.filter\(\(l\) => l\.address\.toLowerCase\(\) === locker\.toLowerCase\(\)\);/);
 });
