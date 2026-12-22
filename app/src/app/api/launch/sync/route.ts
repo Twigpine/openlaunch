@@ -8,7 +8,7 @@ import { publicError, redactUrls } from "@/lib/launchpad/redact";
 
 export const dynamic = "force-dynamic";
 
-/** POST /api/launch/sync?chain=base|robinhood|arc&tx=0x…  → apply one receipt now. No tx → poll every configured chain. */
+/** POST /api/launch/sync?chain=base|robinhood|arc&tx=0x…  → apply one receipt now. No tx → poll the chains that are due. */
 export async function POST(req: Request) {
   // Unauthenticated and the most expensive route in the app (a tx-less call
   // fans out over every configured chain: log ranges, heals and backfills),

@@ -13,6 +13,7 @@ import { publicError, redactUrls } from "./redact";
 import { setBounded } from "./boundedMap";
 import { planTraderHeal, type HealSwapRow, type TraderHealCursor } from "./traderHeal";
 import { startUnlessRunning } from "./runOnce";
+import { SYNC_ACTIVE_WINDOW_S, SYNC_BEHIND_BLOCKS, syncWaits } from "./syncSchedule";
 import { ENTRY_POINTS, attributeSwap, type ReceiptLog } from "./attribution";
 import { appTagOf, swapInApp, type AppTag } from "./appTag";
 import { BUILDER_DATA_SUFFIX } from "@/lib/chainPublic";
@@ -27,7 +28,7 @@ import { hourIso } from "./usd-history";
  * Launchpad chain → Postgres indexer.
  *
  *   receipt  applyLaunchTx(hash)  — POST /api/launch/sync?tx= right after a wallet returns
- *   poller   pollLaunches()       — every LAUNCH_SYNC_INTERVAL_MS from src/lib/launchpad/loop.ts
+ *   poller   pollLaunches()       — each chain on its own schedule (syncSchedule.ts), checked every LAUNCH_SYNC_INTERVAL_MS by loop.ts
  *
  * One apply path for both. Sources:
  *   LaunchFactory.Launched                → bb_launches (+ name/symbol read from the token)
@@ -376,8 +377,11 @@ async function applyRange(db: Db, chain: ChainKey, from: bigint, to: bigint): Pr
   let fees = 0;
 
   // every range goes through fetchLogsSplit: a node that caps results per call (Arc: 2000) gets the range halved until it answers
-  const launchedLogs = await fetchLogsSplit((f, t) => client.getLogs({ address: factory, event: LAUNCHED_EVENT, fromBlock: f, toBlock: t }), from, to);
-  for (const l of launchedLogs) if (await applyLaunched(db, chain, l as Log & { args: Launched })) launches++;
+  // the factory's and the locker's events in one call: both are rare, and every call is charged whether or not it finds any
+  const padLogs = await fetchLogsSplit((f, t) => client.getLogs({ address: [factory, locker], events: [LAUNCHED_EVENT, ...LOCKER_EVENTS], fromBlock: f, toBlock: t }), from, to);
+  const launchedLogs = padLogs.filter((l) => l.address.toLowerCase() === factory.toLowerCase() && l.eventName === "Launched");
+  const feeLogs = padLogs.filter((l) => l.address.toLowerCase() === locker.toLowerCase());
+  for (const l of launchedLogs) if (await applyLaunched(db, chain, l as unknown as Log & { args: Launched })) launches++;
 
   const { poolToToken, tokenIdToToken, tokenQuote } = await poolMaps(db, chain);
   // this hour's live USD for every quote in use, before the range's trades are priced at their hours (never throws)
@@ -391,7 +395,6 @@ async function applyRange(db: Db, chain: ChainKey, from: bigint, to: bigint): Pr
     );
     for (const l of swapLogs) if (await applySwap(db, chain, l as Log & { args: Swap }, poolToToken, tokenQuote)) swaps++;
   }
-  const feeLogs = await fetchLogsSplit((f, t) => client.getLogs({ address: locker, events: LOCKER_EVENTS, fromBlock: f, toBlock: t }), from, to);
   for (const l of feeLogs) if (await applyFee(db, chain, l as unknown as FeeLog, tokenIdToToken)) fees++;
   // boosts: TWIG sent to 0x…dEaD, one filtered log query per range, only where TWIG exists (Base)
   let boosts = 0;
@@ -727,11 +730,41 @@ export async function pollLaunches(chain: ChainKey): Promise<LaunchSyncResult> {
   return p;
 }
 
+/** pollAll's reason for a chain that was scanned recently enough, by this machine or another. */
+export const NOT_DUE = "not_due";
+
+/**
+ * Claim a chain's next scan when it is due (syncSchedule.ts). The check and the claim are one UPDATE of the chain's
+ * cursor row, so of several machines asking at once exactly one scans, and a machine that dies holds nothing: the chain is
+ * simply due again after its wait. Activity is read from the index itself, so a transaction another machine applied from
+ * its receipt counts too.
+ */
+export async function claimChain(chain: ChainKey): Promise<boolean> {
+  const db = maybeDb();
+  if (!db || skipReason(chain)) return true; // pollLaunches reports why it cannot run
+  const cid = chainIdOf(chain);
+  const w = syncWaits(chain);
+  await db`INSERT INTO bb_launch_sync_cursor (chain_id) VALUES (${cid}) ON CONFLICT DO NOTHING`;
+  const rows = await db`
+    UPDATE bb_launch_sync_cursor c SET last_run_at = now()
+     WHERE c.chain_id = ${cid}
+       AND (c.last_run_at IS NULL OR c.last_run_at <= now() - make_interval(secs => CASE
+             WHEN c.cursor_block = 0 OR c.head_block - c.cursor_block > ${SYNC_BEHIND_BLOCKS} THEN ${w.catchUp}::float8
+             WHEN c.last_error IS NOT NULL
+               OR EXISTS (SELECT 1 FROM bb_launch_swaps s WHERE s.chain_id = ${cid} AND s.block_time > now() - make_interval(secs => ${SYNC_ACTIVE_WINDOW_S}::float8))
+               OR EXISTS (SELECT 1 FROM bb_launches l WHERE l.chain_id = ${cid} AND l.block_time > now() - make_interval(secs => ${SYNC_ACTIVE_WINDOW_S}::float8))
+             THEN ${w.active}::float8
+             ELSE ${w.quiet}::float8 END))
+    RETURNING c.chain_id`;
+  return rows.length > 0;
+}
+
 /** Chains whose heal and backfill pass is running in this process. */
 const healsRunning = new Map<ChainKey, Promise<void>>();
 
 /**
- * Poll every configured chain (used by the loop and POST /api/launch/sync without a tx).
+ * Poll every configured chain that is due (used by the loop and POST /api/launch/sync without a tx, so an anonymous
+ * caller cannot make the site scan more often than its schedule).
  *
  * Overlapping callers share work per chain, not the pass as a whole: a chain whose run() is in flight is joined
  * (pollLaunches), and a chain whose heal pass is running is skipped (healsRunning). A chain whose run has finished is
@@ -742,6 +775,14 @@ export async function pollAll(): Promise<Record<string, LaunchSyncResult>> {
   const out: Record<string, LaunchSyncResult> = {};
   await Promise.all(
     CONFIGURED_CHAINS.map(async (c) => {
+      const claimed = await claimChain(c).catch((e) => {
+        console.warn(`[launch-sync] claim ${c}:`, redactUrls(errMessage(e)));
+        return false;
+      });
+      if (!claimed) {
+        out[c] = { status: "skipped", reason: NOT_DUE };
+        return;
+      }
       // the reason is returned by POST /api/launch/sync, unauthenticated: the first line alone, never the request or the
       // node's own answer (the whole message, without URLs, goes to the log here)
       out[c] = await pollLaunches(c).catch((e): LaunchSyncResult => {
@@ -749,7 +790,7 @@ export async function pollAll(): Promise<Record<string, LaunchSyncResult>> {
         return { status: "skipped", reason: publicError(e, "sync failed") };
       });
       // pollLaunches already shares one run() per chain. The heals and backfills are as expensive, so they run one pass
-      // per chain at a time too: the 15s loop's ticks overlap when a pass is slow, and a web sync can land beside one.
+      // per chain at a time too: the loop's ticks overlap when a pass is slow, and a web sync can land beside one.
       // A caller that finds a pass still running skips it instead of waiting, so a slow or stuck heal never holds up
       // indexing on the next tick.
       await startUnlessRunning(healsRunning, c, () => healChain(c));
