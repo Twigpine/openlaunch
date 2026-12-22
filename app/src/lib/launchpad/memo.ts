@@ -1,8 +1,8 @@
 import "server-only";
 
 /**
- * Tiny in-process memo for hot read endpoints. With N browsers polling every
- * 5s, a 2s TTL turns N queries into ~1 per key without anyone noticing.
+ * Tiny in-process memo for hot reads: N browsers asking within one TTL cost
+ * one query per key (live-timing.ts has the live endpoints' TTL and poll).
  * In-flight requests for the same key share one promise (no thundering herd).
  *
  * The cache is bounded: at most MEMO_MAX_KEYS entries. Expiry uses each
@@ -18,6 +18,16 @@ const store = new Map<string, { at: number; ttlMs: number; value: Promise<unknow
 /** Test-only: drop every entry so cases start isolated. */
 export function clearMemo(): void {
   store.clear();
+}
+
+/** Drop one key, so the next read is fresh (after a write that changes what it holds). Other keys are untouched. */
+export function forgetMemo(key: string): void {
+  store.delete(key);
+}
+
+/** Drop every key that starts with `prefix`. A read still running keeps its own callers; the next one starts fresh. */
+export function forgetMemoPrefix(prefix: string): void {
+  for (const key of [...store.keys()]) if (key.startsWith(prefix)) store.delete(key);
 }
 
 /** Test-only: current entry count. */

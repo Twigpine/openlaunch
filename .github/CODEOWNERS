@@ -1,0 +1,17 @@
+# Review is requested from the owner automatically when a pull request touches these paths. The pr-guard workflow is
+# what enforces it (.github/scripts/pr-guard.mjs); keep OWNERS there and the names here the same.
+
+/contracts/              @kevincodex1
+/.github/                @kevincodex1
+/.gitmodules             @kevincodex1
+/app/package.json        @kevincodex1
+/app/package-lock.json   @kevincodex1
+/app/.npmrc              @kevincodex1
+/app/scripts/            @kevincodex1
+/app/Dockerfile          @kevincodex1
+/app/.dockerignore       @kevincodex1
+/app/fly.toml            @kevincodex1
+/release-please-config.json     @kevincodex1
+/.release-please-manifest.json  @kevincodex1
+/SECURITY.md             @kevincodex1
+/LICENSE                 @kevincodex1

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useLive } from "./LiveProvider";
 import { useConfig, useReadContracts } from "wagmi";
 import { useHydratedAccount } from "@/lib/useHydratedAccount";
 import { getPublicClient, getWalletClient } from "wagmi/actions";
@@ -12,6 +13,7 @@ import { LAUNCH_LOCKER_ABI } from "@/lib/launchpad/abi";
 import { DEAD, launchpad, quoteUsdOf, type Quote } from "@/lib/launchpad/config";
 import { fmtQuote, fmtTokens, fmtUsd, pipsToPct } from "@/lib/launchpad/math";
 import { BUILDER_DATA_SUFFIX, CHAINS, explorerAddress, explorerTx, shortAddr, type ChainKey } from "@/lib/chainPublic";
+import { WhoName } from "@/components/profile/Who";
 import { friendlyError } from "@/lib/errors";
 import { feeSidesUsd } from "@/lib/launchpad/creator";
 import { feeModeOf } from "./FeeChip";
@@ -54,6 +56,7 @@ export default function CollectPanel({
   ethUsd: number | null;
 }) {
   const router = useRouter();
+  const { refresh: refreshLive } = useLive();
   const config = useConfig();
   const { address, chainId } = useHydratedAccount();
   const CHAIN = CHAINS[chain];
@@ -104,6 +107,7 @@ export default function CollectPanel({
       if (receipt.status !== "success") throw new Error("Transaction reverted on-chain.");
       await fetch(`/api/launch/sync?chain=${chain}&tx=${hash}`, { method: "POST" }).catch(() => {});
       void mine.refetch();
+      refreshLive();
       router.refresh();
       toast({ kind: "collect", title: what === "collect" ? `Fees collected for ${symbol}` : "Claimed", sub: isBurnOnly ? "Burned on the spot" : "Paid to the beneficiaries" });
       setPhase({ k: "idle" });
@@ -141,9 +145,11 @@ export default function CollectPanel({
                     {burn ? (
                       <span className="text-warm-ink font-medium">Burned</span>
                     ) : (
-                      <a href={explorerAddress(chain, r.payout)} target="_blank" rel="noreferrer" className="font-code text-ink hover:underline underline-offset-2 truncate">
-                        {address && r.payout.toLowerCase() === address.toLowerCase() ? "You" : shortAddr(r.payout)}
-                      </a>
+                      address && r.payout.toLowerCase() === address.toLowerCase() ? (
+                        <a href={explorerAddress(chain, r.payout)} target="_blank" rel="noreferrer" className="font-code text-ink hover:underline underline-offset-2 truncate">You</a>
+                      ) : (
+                        <WhoName address={r.payout} explorer={explorerAddress(chain, r.payout)} fallback={<a href={explorerAddress(chain, r.payout)} target="_blank" rel="noreferrer" className="font-code text-ink hover:underline underline-offset-2 truncate">{shortAddr(r.payout)}</a>} />
+                      )
                     )}
                   </span>
                   <span className="font-mono tnum text-body">{(r.bps / 100).toFixed(r.bps % 100 === 0 ? 0 : 2)}%</span>

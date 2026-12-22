@@ -2,15 +2,14 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowDownLeft, ArrowRight, ArrowUpRight, Coins, Hourglass, Layers3, LockKeyhole, PencilLine, RefreshCw, Wallet } from "lucide-react";
+import { ArrowDownLeft, ArrowRight, ArrowUpRight, Coins, Flame, Hourglass, Layers3, LockKeyhole, PencilLine, RefreshCw, Wallet } from "lucide-react";
 import { useConfig } from "wagmi";
 import { useHydratedAccount } from "@/lib/useHydratedAccount";
 import { getPublicClient, getWalletClient } from "wagmi/actions";
 import type { Address } from "viem";
 import TokenAvatar from "./TokenAvatar";
 import { ChainCorner, ChainLogoStack } from "./ChainLogo";
-import WalletAvatar from "@/components/WalletAvatar";
-import { QuoteBrandBadge } from "./MuseworldBadge";
+import { QuoteBrandBadge } from "./QuoteBadge";
 import UnlistedPairBadge from "./UnlistedPairBadge";
 import FeeChip, { feeModeOf } from "./FeeChip";
 import EditTokenSheet from "./EditTokenSheet";
@@ -18,22 +17,28 @@ import { toast } from "./TxToasts";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@/components/vendor/tabs";
 import { LAUNCH_LOCKER_ABI, ERC20_MIN_ABI } from "@/lib/launchpad/abi";
 import { VISIBLE_CHAINS, launchpad } from "@/lib/launchpad/config";
-import { earnedSides, feeShareBps, feeSidesUsd, hasFees, holdingUsd, isBurnOnly, type FeeSides } from "@/lib/launchpad/creator";
+import { earnedSides, feeShareBps, feeSidesUsd, hasFees, holdingUsd, holdingsValue, isBurnOnly, type FeeSides } from "@/lib/launchpad/creator";
 import { fmtCompact, fmtQuote, fmtTokens, fmtUsd } from "@/lib/launchpad/math";
 import { capDisplay } from "@/lib/launchpad/market-cap";
 import type { LaunchRow, WalletTrade } from "@/lib/launchpad/queries";
 import type { EditFields } from "@/lib/launchpad/editAuth";
 import { ago } from "@/lib/launchpad/time";
-import { BUILDER_DATA_SUFFIX, CHAINS, CHAIN_SHORT, explorerTx, shortAddr, type ChainKey } from "@/lib/chainPublic";
+import { BUILDER_DATA_SUFFIX, CHAINS, CHAIN_SHORT, explorerTx, type ChainKey } from "@/lib/chainPublic";
 import { friendlyError } from "@/lib/errors";
 import { SkRow, SkStat } from "@/components/Skeleton";
 import ConnectWallet from "@/components/ConnectWallet";
+import ProfileIdentity from "@/components/profile/ProfileIdentity";
+import SeasonCard from "@/components/points/SeasonCard";
+import EarnCard from "@/components/earn/EarnCard";
+import { useBoostOn } from "./useBoostOn";
+import { BOOST_CHAIN } from "@/lib/launchpad/boost";
 import styles from "./MeDashboard.module.css";
 
 type Me = { wallet: string; ethUsd: number | null; launches: LaunchRow[]; tokens: (LaunchRow & { my_buys: number; my_sells: number; my_last_trade: string })[]; trades: WalletTrade[] };
 type Pending = Record<string, FeeSides | null>; // key chain:token → uncollected fees on both sides (raw), null = unknown
 type Balances = Record<string, bigint | null>;
 
+/** A launch's key in the balances map (chain and token). */
 const key = (l: { chain: ChainKey; token: string }) => `${l.chain}:${l.token}`;
 
 /**
@@ -47,8 +52,10 @@ export default function MeDashboard() {
   return <WalletDashboard key={address?.toLowerCase() ?? "disconnected"} address={address} isConnected={isConnected} />;
 }
 
+/** The dashboard for one connected wallet: its profile card, figures, launches, holdings and trades. */
 function WalletDashboard({ address, isConnected }: { address: Address | undefined; isConnected: boolean }) {
   const config = useConfig();
+  const boostOn = useBoostOn();
   const [me, setMe] = useState<Me | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [pending, setPending] = useState<Pending>({});
@@ -185,21 +192,24 @@ function WalletDashboard({ address, isConnected }: { address: Address | undefine
 
   const collectable = me ? me.launches.filter((l) => hasFees(pending[key(l)])) : [];
   const earnedUsd = me ? me.launches.reduce((a, l) => a + (feeSidesUsd(earnedSides(l, feeShareBps(l.recipients, address)), l.quote_decimals, l.price_quote, l.quote_usd) ?? 0), 0) : 0;
-  const holdingsUsd = me ? me.tokens.reduce((a, t) => a + (holdingUsd(balances[key(t)] ?? 0n, t.price_quote, t.quote_usd) ?? 0), 0) : 0;
-  const holdingsReading = me?.tokens.some((t) => balances[key(t)] === undefined) ?? false;
-  const holdingsUnknown = me?.tokens.some((t) => balances[key(t)] === null || (balances[key(t)] !== undefined && holdingUsd(balances[key(t)]!, t.price_quote, t.quote_usd) === null)) ?? false;
+  // a token paired with a quote nothing prices (an unlisted pair, a stock without a feed) is left out of the total, not allowed to blank it
+  const holdings = holdingsValue((me?.tokens ?? []).map((t) => ({ balance: balances[key(t)], priceQuote: t.price_quote, quoteUsd: t.quote_usd, priced: t.quote_priced })));
   const feesReading = me?.launches.some((l) => pending[key(l)] === undefined) ?? false;
   const feesUnknown = me?.launches.some((l) => pending[key(l)] === null) ?? false;
 
   const walletBar = <div className={styles.walletBar}>
-    <div className={styles.identity}><span className={styles.walletIcon} aria-hidden="true"><WalletAvatar address={address} size={40} /></span><div><p>Connected wallet</p><span className={styles.address} title={address}>{shortAddr(address)}</span></div></div>
+    <div className={styles.identity}><ProfileIdentity address={address} avatarClass={styles.walletIcon} labelClass={styles.identityLabel} addressClass={styles.address} /></div>
     <div className={styles.walletUtilities}><span className={styles.updateNote}><ChainLogoStack chains={VISIBLE_CHAINS} size={16} />{refreshing ? "Updating your dashboard" : now ? "Latest loaded snapshot" : "Base + Robinhood Chain + Arc"}</span><button type="button" className={styles.refresh} onClick={() => void load()} disabled={refreshing || busy !== null}><RefreshCw size={15} aria-hidden="true" />{refreshing ? "Refreshing…" : "Refresh"}</button></div>
   </div>;
 
   if (!me) {
+    // the season card sits in the same place in every state (points come from their own endpoint, so they show even
+    // when the dashboard could not load), and React keeps the same card as the dashboard arrives
     return (
       <div className={styles.dashboard}>
         {walletBar}
+        <SeasonCard address={address} />
+        <EarnCard address={address} />
         {err ? <div className={styles.error} role="alert"><h2>We couldn’t load your dashboard.</h2><p>{err}. Your wallet and tokens are unchanged.</p><button type="button" className={styles.outlineButton} onClick={() => void load()} disabled={refreshing}>Try again<RefreshCw size={14} aria-hidden="true" /></button></div> : <div className={styles.loading} aria-busy="true" aria-label="Loading your dashboard"><dl className={styles.loadingStats}>{Array.from({ length: 4 }, (_, k) => <SkStat key={k} />)}</dl><ul className={styles.loadingRows}>{Array.from({ length: 3 }, (_, k) => <SkRow key={k} i={k} />)}</ul></div>}
       </div>
     );
@@ -207,12 +217,14 @@ function WalletDashboard({ address, isConnected }: { address: Address | undefine
   return (
     <div className={styles.dashboard}>
       {walletBar}
+      <SeasonCard address={address} />
+      <EarnCard address={address} />
       {err ? <p className={styles.error} role="alert">Refresh failed: {err}. Showing the last loaded data. Try Refresh again.</p> : null}
       <dl className={styles.stats}>
         <Stat k="Your launches" icon={<Layers3 size={14} />} v={String(me.launches.length)} hint="Across all chains" />
         <Stat k="Fees earned" icon={<Coins size={14} />} v={fmtUsd(earnedUsd, { compact: true })} hint="Your share, USD-priced launches" accent="up" />
         <Stat k="Uncollected" icon={<Hourglass size={14} />} v={feesReading ? "Reading…" : feesUnknown ? "—" : String(collectable.length)} hint={feesUnknown ? "Some pools could not be read" : "Pools with fees to collect"} accent={!feesReading && !feesUnknown && collectable.length ? "warm" : undefined} />
-        <Stat k="Holdings value" icon={<Wallet size={14} />} v={holdingsReading ? "Reading…" : holdingsUnknown ? "—" : fmtUsd(holdingsUsd, { compact: true })} hint={holdingsUnknown ? "A balance or price is unavailable" : "Current estimated USD value"} />
+        <Stat k="Holdings value" icon={<Wallet size={14} />} v={holdings.reading ? "Reading…" : holdings.unknown ? "—" : fmtUsd(holdings.usd, { compact: true })} hint={holdings.unknown ? "A balance or price is unavailable" : holdings.unpriced ? `Excludes ${holdings.unpriced} with no USD price` : "Current estimated USD value"} />
       </dl>
 
       <Tabs defaultValue="launches" className={styles.ledger}>
@@ -249,7 +261,7 @@ function WalletDashboard({ address, isConnected }: { address: Address | undefine
                       <div className={styles.tokenName}>
                         <span className="font-semibold text-[15px] text-ink truncate">{l.name}</span>
                         <span className="font-mono text-xs text-muted">{l.symbol}</span>
-                        <QuoteBrandBadge quoteKey={l.quote_key} />
+                        <QuoteBrandBadge quoteKey={l.quote_key} symbol={l.quote_symbol} logo={l.quote_logo} />
                         {l.quote_key === "other" ? <UnlistedPairBadge symbol={l.quote_symbol} /> : null}
                       </div>
                       <div className={styles.tokenMeta}>
@@ -278,6 +290,12 @@ function WalletDashboard({ address, isConnected }: { address: Address | undefine
                     <button type="button" onClick={() => setEditing(l)} className={styles.quietButton} aria-label={`Edit ${l.symbol} details`}>
                       <PencilLine size={14} aria-hidden="true" />Edit
                     </button>
+                    {/* Boost opens the dialog on the token's page (Base only, while the switch is on) */}
+                    {boostOn && l.chain === BOOST_CHAIN ? (
+                      <Link href={`/t/${l.chain}/${l.token}?boost=1#boost`} className={styles.quietButton} aria-label={`Boost ${l.symbol} with TWIG`}>
+                        <Flame size={14} aria-hidden="true" />Boost
+                      </Link>
+                    ) : null}
                   </div>
               </li>
             );
@@ -302,7 +320,7 @@ function WalletDashboard({ address, isConnected }: { address: Address | undefine
                     <div className={styles.tokenName}>
                       <span className="font-semibold text-ink truncate">{t.name}</span>
                       <span className="font-mono text-xs text-muted">{t.symbol}</span>
-                      <QuoteBrandBadge quoteKey={t.quote_key} />
+                      <QuoteBrandBadge quoteKey={t.quote_key} symbol={t.quote_symbol} logo={t.quote_logo} />
                       {t.quote_key === "other" ? <UnlistedPairBadge symbol={t.quote_symbol} /> : null}
                     </div>
                     <div className={styles.tokenMeta}>
@@ -328,11 +346,11 @@ function WalletDashboard({ address, isConnected }: { address: Address | undefine
         {me && me.trades.length > 0 ? (
           <div className={`${styles.tradeScroll} bb-scroll`} role="region" aria-label="Your trades table" tabIndex={0}>
             <table className={styles.trades}>
-              <caption className="sr-only">Your latest indexed trades on Base, Robinhood Chain and Arc</caption>
+              <caption className="sr-only">Your latest indexed trades on Base, Robinhood Chain, Arc and Elysium</caption>
               <thead><tr><th scope="col">Side</th><th scope="col">Token / chain</th><th scope="col">Amount</th><th scope="col" className={styles.usdColumn}>USD value</th><th scope="col">Transaction</th></tr></thead>
               <tbody className="font-mono tnum">
                 {me.trades.map((t) => (
-                  <tr key={t.tx_hash} className="border-b border-line last:border-0">
+                  <tr key={`${t.chain}:${t.tx_hash}:${t.log_index}`} className="border-b border-line last:border-0">
                     <td><span className={styles.tradeSide} data-side={t.is_buy ? "buy" : "sell"}>{t.is_buy ? <ArrowDownLeft size={14} aria-hidden="true" /> : <ArrowUpRight size={14} aria-hidden="true" />}{t.is_buy ? "Buy" : "Sell"}</span></td>
                     <td><Link href={`/t/${t.chain}/${t.token}`}>{t.symbol}</Link> <span className={styles.tradeChain}>{CHAIN_SHORT[t.chain]}</span></td>
                     <td>{fmtQuote(t.quote_raw, t.quote_decimals, t.quote_symbol)}</td>
@@ -368,6 +386,7 @@ function WalletDashboard({ address, isConnected }: { address: Address | undefine
   );
 }
 
+/** One figure in the dashboard's stats row. */
 function Stat({ k, icon, v, hint, accent }: { k: string; icon: React.ReactNode; v: string; hint: string; accent?: "up" | "warm" }) {
   return (
     <div className={styles.stat}>
@@ -378,6 +397,7 @@ function Stat({ k, icon, v, hint, accent }: { k: string; icon: React.ReactNode; 
   );
 }
 
+/** What a dashboard section shows when it has nothing yet, with the one next step. */
 function EmptyState({ icon, title, description, href, action }: { icon: "launches" | "holdings" | "trades"; title: string; description: string; href: string; action: string }) {
   const Icon = icon === "launches" ? Layers3 : icon === "holdings" ? Wallet : ArrowDownLeft;
   return <div className={styles.empty}><span className={styles.emptyIcon} aria-hidden="true"><Icon size={24} strokeWidth={1.5} /></span><h3>{title}</h3><p>{description}</p><Link href={href} className={styles.outlineButton}>{action}<ArrowRight size={15} aria-hidden="true" /></Link></div>;

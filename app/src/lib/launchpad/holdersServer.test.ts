@@ -1,10 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { creatorActivity, sniperSummary } from "./holders.ts";
+import { SYNCED_FOREVER, creatorActivity, sniperSummary } from "./holders.ts";
+import { historyComplete } from "./holdersServer.ts";
 
 const source = readFileSync(new URL("./holdersServer.ts", import.meta.url), "utf8");
-const panelSql = source.slice(source.indexOf("const [rows,"), source.indexOf("const lite ="));
+const panelSql = source.slice(source.indexOf("const [[rows, pool], sniperRows"), source.indexOf("const lite ="));
 const swapQueries = panelSql.split("db<").filter((q) => q.includes("FROM bb_launch_swaps"));
 
 test("holder panel never caps the swap rows it reads", () => {
@@ -49,4 +50,11 @@ test("creatorActivity counts a sale past 5,000 swaps", () => {
     { trader: creator, is_buy: false, block_number: 9000n, token_amount: 7n },
   ];
   assert.deepEqual(creatorActivity(swaps, creator), { bought: 0n, sold: 7n, sells: 1 });
+});
+
+test("holder history is complete only at the SYNCED_FOREVER marker", () => {
+  assert.equal(historyComplete(null), false, "an unstarted backfill is not complete");
+  assert.equal(historyComplete(100n), false, "a launch-block cursor is not complete");
+  assert.equal(historyComplete(1_000_101n), false, "an intermediate block far past the launch is still partial");
+  assert.equal(historyComplete(SYNCED_FOREVER), true, "the indexer's sentinel is the only completion evidence");
 });

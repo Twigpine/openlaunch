@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { ChartCandlestick, Check, CircleDollarSign, Globe, Rocket } from "lucide-react";
+import { ChartCandlestick, Check, CircleDollarSign, Coins, Globe, Rocket } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useLive } from "./LiveProvider";
 import { useBalance, useConfig, useReadContract, useSwitchChain } from "wagmi";
 import { useHydratedAccount } from "@/lib/useHydratedAccount";
 import { getPublicClient, getWalletClient } from "wagmi/actions";
@@ -12,16 +13,13 @@ import { previewLaunch } from "@/lib/launchpad/launch-preview";
 import ImageUpload from "./ImageUpload";
 import FeeChip, { feeModeOf } from "./FeeChip";
 import LaunchFeeSettings, { type FeeBeneficiary } from "./LaunchFeeSettings";
-import { QuoteBrandBadge } from "./MuseworldBadge";
-import { GitlawbMark } from "./GitlawbBadge";
-import { TwigMark } from "./TwigBadge";
 import { ChainLogo } from "./ChainLogo";
 import { XMark } from "./BrandMarks";
 import { ToggleGroup, ToggleGroupItem } from "@/components/vendor/toggle-group";
 import { toast } from "./TxToasts";
 import { btn, card, helper, input, label } from "@/components/ui";
 import { ERC20_MIN_ABI, ERC20_TRANSFER_EVENT, LAUNCH_FACTORY_ABI, PERMIT2_ABI, UNIVERSAL_ROUTER_ABI, V4_QUOTER_ABI } from "@/lib/launchpad/abi";
-import { DEAD, DEFAULT_SUPPLY, FEE_PRESETS, GAS_RESERVE_WEI, MAX_RECIPIENTS, STOCK_SOURCE, TICK_SPACING, launchpad, quoteUsdOf, sharesGasBalance, type Quote } from "@/lib/launchpad/config";
+import { DEAD, DEFAULT_SUPPLY, FEE_PRESETS, GAS_RESERVE_WEI, MAX_RECIPIENTS, STOCK_SOURCE, TICK_SPACING, isNativeQuote, launchpad, quoteUsdOf, sharesGasBalance, type Quote } from "@/lib/launchpad/config";
 import { bpsToPct, buildRecipients, describeShares, emptyRow, isBurnAddress, type Recipient, type RecipientRow } from "@/lib/launchpad/recipients";
 import { capChipLabel, capDisplay, capEntry, capPick, capPresets, capToQuote } from "@/lib/launchpad/market-cap";
 import { uppercaseInPlace } from "@/lib/launchpad/symbol-input";
@@ -30,14 +28,13 @@ import { fdvForStartTick, fmtCompact, fmtQuoteUnits, fmtUnitsExact, fmtUsd, init
 import { BUY_PRESETS, defaultFirstBuy, gasReserveInQuote, suggestFirstBuy } from "@/lib/launchpad/first-buy";
 import { getFirstBuyDeclined, getFirstBuyDeclinedServer, setFirstBuyDeclined, subscribeFirstBuyDeclined } from "@/lib/launchpad/first-buy-session";
 import { encodeV4ExactInSingle, type PoolKey } from "@/lib/launchpad/swap";
-import { GITLAWB_SITE } from "@/lib/launchpad/gitlawb";
-import { TWIG_WRAP_URL, gitlawbLinkedUsd } from "@/lib/launchpad/twig";
 import { parseXHandle } from "@/lib/launchpad/xHandle";
 import { CHAINS, CHAIN_LABELS, CHAIN_KEYS, DEFAULT_CHAIN, BUILDER_DATA_SUFFIX, explorerTx, shortAddr, type ChainKey } from "@/lib/chainPublic";
 import { friendlyError } from "@/lib/errors";
 import { Spinner } from "@/components/Skeleton";
 import { startNav } from "@/components/RouteProgress";
 import WalletPicker from "@/components/WalletPicker";
+import { randomHex } from "@/lib/nonce";
 
 /**
  * Launch flow — honest states, nothing claimed before the chain says so:
@@ -65,29 +62,25 @@ const PERMIT_EXPIRY_S = 30 * 24 * 3600;
 // transaction is sent first and pays its own gas, then the buy (and, for an ERC-20 quote, its approvals).
 
 function randomSalt(): Hex {
-  const b = new Uint8Array(32);
-  crypto.getRandomValues(b);
-  return `0x${Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("")}`;
+  return `0x${randomHex(32)}`;
 }
 
 /** Shown wherever the form is blocked on a stock choice: one sentence, one place. */
 const STOCK_PICK_MESSAGE = "Pick a stock to price the token in, or switch the quote.";
 
 /** Per-chain copy in the form. A chain's quotes and stock registry differ, so its sentences do too; `stock` is null where no registry exists. */
-const CHAIN_COPY: Record<ChainKey, { blurb: string; gitlawbOrigin: string; stock: { pays: string; badge: string; empty: string; issuer: string } | null }> = {
+const CHAIN_COPY: Record<ChainKey, { blurb: string; stock: { pays: string; badge: string; empty: string; issuer: string } | null }> = {
   base: {
-    blurb: "Priced in ETH, TWIG or a Coinbase tokenized stock. Gas ≈ cents.",
-    gitlawbOrigin: "", // the Base form offers TWIG, not GITLAWB, so this copy is never shown there
+    blurb: "Priced in ETH or a Coinbase tokenized stock. Gas ≈ cents.",
     stock: {
       pays: "Buyers pay with a Coinbase tokenized stock; fees are paid in that stock.",
       badge: "Coinbase stock",
-      empty: "No match. 13 Coinbase tokenized stocks are available on Base: NVDAc, AAPLc, TSLAc, METAc, GOOGLc, AMZNc, MSFTc, MSTRc, COINc, CRCLc, INTCc, SNDKc, SPCXc.",
+      empty: "No match. Search a ticker or a company name, e.g. NVDA, AMD or Netflix.",
       issuer: "Coinbase tokenized stocks are securities issued by Coinbase under Regulation S and are not offered to persons in the US, UK, Canada, Australia, Singapore or Switzerland. That is Coinbase's rule for the stock token, not ours. The pool itself is ordinary Uniswap v4.",
     },
   },
   robinhood: {
-    blurb: "Priced in USDG (dollars), ETH, GITLAWB or a Robinhood Stock Token. Gas ≈ cents.",
-    gitlawbOrigin: ", bridged 1:1 from Base to Robinhood Chain over LayerZero",
+    blurb: "Priced in USDG (dollars), ETH or a Robinhood Stock Token. Gas ≈ cents.",
     stock: {
       pays: "Buyers pay with a Robinhood Stock Token; fees are paid in that stock.",
       badge: "Robinhood stock",
@@ -97,7 +90,10 @@ const CHAIN_COPY: Record<ChainKey, { blurb: string; gitlawbOrigin: string; stock
   },
   arc: {
     blurb: "Priced in USDC (dollars). Gas is paid in USDC too: cents per trade, well under a dollar to launch.",
-    gitlawbOrigin: "",
+    stock: null,
+  },
+  elysium: {
+    blurb: "Priced in HYPE or USDC (dollars). Gas is paid in HYPE ≈ cents.",
     stock: null,
   },
 };
@@ -133,7 +129,7 @@ async function firstBuy(ctx: FirstBuyCtx, tokenAddr: Address, launchHash: Hex, a
       await new Promise((r) => setTimeout(r, 1500));
     }
   }
-  if (quote.key !== "eth") {
+  if (!isNativeQuote(quote)) {
     const payToken = quote.address;
     const erc20Allowance = await pub.readContract({ address: payToken, abi: ERC20_MIN_ABI, functionName: "allowance", args: [address, V4.permit2] });
     if (erc20Allowance < amountIn) {
@@ -156,7 +152,7 @@ async function firstBuy(ctx: FirstBuyCtx, tokenAddr: Address, launchHash: Hex, a
     abi: UNIVERSAL_ROUTER_ABI,
     functionName: "execute",
     args: [commands, inputs, deadline],
-    value: quote.key === "eth" ? amountIn : 0n,
+    value: isNativeQuote(quote) ? amountIn : 0n,
     account: address,
     dataSuffix: BUILDER_DATA_SUFFIX,
   });
@@ -172,8 +168,10 @@ async function firstBuy(ctx: FirstBuyCtx, tokenAddr: Address, launchHash: Hex, a
   return received > 0n ? { hash: h, out: received, exact: true } : { hash: h, out, exact: false };
 }
 
-export default function LaunchForm({ ethUsd, gitlawbUsd = null, initialChain = DEFAULT_CHAIN }: { ethUsd: number | null; gitlawbUsd?: number | null; initialChain?: ChainKey }) {
+/** `hypeUsd`: HYPE's live price (server, hypePrice.ts), filled into the static HYPE quote the way the server fills GITLAWB's. */
+export default function LaunchForm({ ethUsd, hypeUsd = null, initialChain = DEFAULT_CHAIN }: { ethUsd: number | null; hypeUsd?: number | null; initialChain?: ChainKey }) {
   const router = useRouter();
+  const { refresh: refreshLive } = useLive();
   const [chain, setChain] = useState<ChainKey>(initialChain);
   const cfg = launchpad(chain);
   const CHAIN = CHAINS[chain];
@@ -182,20 +180,19 @@ export default function LaunchForm({ ethUsd, gitlawbUsd = null, initialChain = D
   const [stock, setStock] = useState<Quote | null>(null);
   const [stockQ, setStockQ] = useState("");
   const [stockHits, setStockHits] = useState<Quote[]>([]);
-  // GITLAWB's USD is live: the page fetched it server-side (same as ethUsd); the static config carries null. TWIG unwraps 1:1 to GITLAWB, so it takes the same price (gitlawbLinkedUsd).
-  const staticQuote: Quote = quoteKey === "stock" && stock ? stock : (cfg.quotes.find((q) => q.key === quoteKey) ?? cfg.quotes[0]);
-  const linkedUsd = gitlawbLinkedUsd(staticQuote.key, gitlawbUsd);
-  const quote: Quote = linkedUsd === undefined ? staticQuote : { ...staticQuote, usd: linkedUsd };
-  // the branded quote this chain's form offers, if any: TWIG on Base, GITLAWB on Robinhood Chain
-  const brandQuote = cfg.quotes.find((q) => q.key === "twig") ?? cfg.quotes.find((q) => q.key === "gitlawb") ?? null;
-  // TWIG and GITLAWB: badged, priced at GITLAWB's live price, millions of units per dollar
-  const isBrandQuote = quote.key === "twig" || quote.key === "gitlawb";
+  const [stockTotal, setStockTotal] = useState(0); // how many stocks the chain's registry holds; the list below shows one page of them
+  const [stockMatched, setStockMatched] = useState(0); // how many match the search in all
+  const [stockAnswered, setStockAnswered] = useState<string | null>(null); // the search text the page shown answers
+  // The form offers no branded quote: GITLAWB and TWIG left it for the planned token migration (config.ts OFFICIAL_QUOTES),
+  // and launches already paired with them keep their badge, price and trading everywhere else on the site.
+  const picked: Quote = quoteKey === "stock" && stock ? stock : (cfg.quotes.find((q) => q.key === quoteKey) ?? cfg.quotes[0]);
+  const quote: Quote = picked.key === "hype" && picked.usd === null ? { ...picked, usd: hypeUsd } : picked;
   const quoteUsd = quoteUsdOf(quote, ethUsd);
   const NATIVE_SYMBOL = CHAIN.nativeCurrency.symbol;
   const gasReserve = GAS_RESERVE_WEI[chain];
   // On Arc the USDC quote IS the gas token (one balance, two faces): the reserve then comes out of the quote balance as well.
   const sharedGas = sharesGasBalance(chain, quote);
-  const reserveInQuote = quote.key === "eth" || sharedGas ? gasReserveInQuote(gasReserve, quote.decimals) : 0n;
+  const reserveInQuote = isNativeQuote(quote) || sharedGas ? gasReserveInQuote(gasReserve, quote.decimals) : 0n;
   // stock search (per-chain registry via our server; only registry addresses are ever offered)
   useEffect(() => {
     if (quoteKey !== "stock") return;
@@ -203,8 +200,13 @@ export default function LaunchForm({ ethUsd, gitlawbUsd = null, initialChain = D
     const t = setTimeout(async () => {
       try {
         const res = await fetch(`/api/quotes?chain=${chain}&q=${encodeURIComponent(stockQ)}`, { cache: "no-store" });
-        const d = (await res.json()) as { stocks: Quote[] };
-        if (alive) setStockHits(d.stocks ?? []);
+        const d = (await res.json()) as { stocks: Quote[]; stocksTotal?: number; stocksMatched?: number };
+        if (alive) {
+          setStockHits(d.stocks ?? []);
+          setStockTotal(d.stocksTotal ?? 0);
+          setStockMatched(d.stocksMatched ?? 0);
+          setStockAnswered(stockQ);
+        }
       } catch {
         if (alive) setStockHits([]);
       }
@@ -214,6 +216,8 @@ export default function LaunchForm({ ethUsd, gitlawbUsd = null, initialChain = D
       clearTimeout(t);
     };
   }, [chain, quoteKey, stockQ]);
+  // How many stocks the page leaves out. Only once the page answers the search as typed: a reply still on its way says nothing about the new text.
+  const stockMore = !stock && stockAnswered === stockQ && stockHits.length > 0 ? Math.max(0, (stockQ.trim() ? stockMatched : stockTotal) - stockHits.length) : 0;
   const config = useConfig();
   const { address, isConnected, chainId } = useHydratedAccount();
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -273,17 +277,17 @@ export default function LaunchForm({ ethUsd, gitlawbUsd = null, initialChain = D
   // Balances, read as soon as a wallet is connected so the suggestion can be decided: the native balance always (it pays
   // the buy's gas, and the approvals an ERC-20 quote needs first), plus the quote token's balance for an ERC-20 quote.
   const ethBal = useBalance({ address, chainId: CHAIN.id, query: { enabled: Boolean(address), refetchInterval: 15_000 } });
-  const quoteBal = useReadContract({ address: quote.address, abi: ERC20_MIN_ABI, functionName: "balanceOf", args: address ? [address] : undefined, chainId: CHAIN.id, query: { enabled: Boolean(address) && quote.key !== "eth", refetchInterval: 15_000 } });
+  const quoteBal = useReadContract({ address: quote.address, abi: ERC20_MIN_ABI, functionName: "balanceOf", args: address ? [address] : undefined, chainId: CHAIN.id, query: { enabled: Boolean(address) && !isNativeQuote(quote), refetchInterval: 15_000 } });
   const nativeBalance: bigint | undefined = ethBal.data?.value;
-  const buyBalance: bigint | undefined = quote.key === "eth" ? nativeBalance : (quoteBal.data as bigint | undefined);
-  const buyBalanceFailed = quote.key === "eth" ? ethBal.isError : quoteBal.isError;
+  const buyBalance: bigint | undefined = isNativeQuote(quote) ? nativeBalance : (quoteBal.data as bigint | undefined);
+  const buyBalanceFailed = isNativeQuote(quote) ? ethBal.isError : quoteBal.isError;
   // The suggested buy is selected from the start; a connected wallet's balances can only take it away (or a failed read),
   // so it can never block the launch below. A typed amount keeps the strict checks.
-  const suggestion = suggestFirstBuy({ quote, connected: Boolean(address) && onChain, balance: buyBalance, nativeBalance, balanceFailed: buyBalanceFailed || ethBal.isError, gasReserve, sharesGasBalance: sharedGas, declined: buyDeclined || Boolean(typedBuy), parse: parseUnits });
+  const suggestion = suggestFirstBuy({ quote, connected: Boolean(address) && onChain, balance: buyBalance, nativeBalance, balanceFailed: buyBalanceFailed || ethBal.isError, gasReserve, sharesGasBalance: sharedGas, declined: buyDeclined || Boolean(typedBuy), native: isNativeQuote(quote), parse: parseUnits });
   const initialBuy = typedBuy || suggestion.amount || "";
   const buySource: "typed" | "suggested" | "none" = typedBuy ? "typed" : suggestion.amount ? "suggested" : "none";
   const initialBuyRaw = parseBuyAmount(initialBuy, quote.decimals);
-  // "1,000,000 TWIG", not "1000000 TWIG": every digit of what the buy will send, grouped (never rounded, it is what the creator confirms)
+  // "1,000,000 USDG", not "1000000 USDG": every digit of what the buy will send, grouped (never rounded, it is what the creator confirms)
   const initialBuyLabel = initialBuyRaw ? `${fmtUnitsExact(initialBuyRaw, quote.decimals)} ${quote.symbol}` : "";
   const errors: string[] = [];
   // the token step's checks, named once: the validation list and the step rail both read them
@@ -294,7 +298,6 @@ export default function LaunchForm({ ethUsd, gitlawbUsd = null, initialChain = D
   if (!symbolOk) errors.push("Symbol: use 1–10 English letters (A–Z) or digits (0–9).");
   if (startTick === null) errors.push("Starting market cap must be a positive number.");
   if (quoteKey === "stock" && !stock) errors.push(STOCK_PICK_MESSAGE);
-  if (isBrandQuote && quote.usd === null && !customMcap.trim() && startTick === null) errors.push(`${quote.symbol} price unavailable right now: enter a custom starting market cap in ${quote.symbol}, or reload.`);
   if (!httpsOrEmpty(image)) errors.push("Image must be an https URL.");
   if (!httpsOrEmpty(banner)) errors.push("Banner must be an https URL.");
   if (!httpsOrEmpty(website)) errors.push("Website must be an https URL.");
@@ -312,8 +315,8 @@ export default function LaunchForm({ ethUsd, gitlawbUsd = null, initialChain = D
   if (initialBuyRaw && buyBalance !== undefined && initialBuyRaw + reserveInQuote > buyBalance)
     errors.push(reserveInQuote > 0n ? `First buy: not enough ${quote.symbol} (leave a little for gas).` : `First buy: not enough ${quote.symbol} in this wallet.`);
   // an ERC-20 first buy still pays gas (and its approvals) in the native asset: the token balance alone is not enough
-  if (initialBuyRaw && quote.key !== "eth" && !sharedGas && address && nativeBalance === undefined) errors.push(ethBal.isError ? `First buy: could not read your ${NATIVE_SYMBOL} balance for gas. Retry, or clear the amount.` : `First buy: checking your ${NATIVE_SYMBOL} balance for gas…`);
-  if (initialBuyRaw && quote.key !== "eth" && !sharedGas && nativeBalance !== undefined && nativeBalance < gasReserve) errors.push(`First buy: not enough ${NATIVE_SYMBOL} for gas (the launch, the approval and the buy each need a little ${NATIVE_SYMBOL}).`);
+  if (initialBuyRaw && !isNativeQuote(quote) && !sharedGas && address && nativeBalance === undefined) errors.push(ethBal.isError ? `First buy: could not read your ${NATIVE_SYMBOL} balance for gas. Retry, or clear the amount.` : `First buy: checking your ${NATIVE_SYMBOL} balance for gas…`);
+  if (initialBuyRaw && !isNativeQuote(quote) && !sharedGas && nativeBalance !== undefined && nativeBalance < gasReserve) errors.push(`First buy: not enough ${NATIVE_SYMBOL} for gas (the launch, the approval and the buy each need a little ${NATIVE_SYMBOL}).`);
   const valid = errors.length === 0;
   // the rail beside the steps: a check once a step is complete (the first buy is optional, so it is complete unless its amount fails a check)
   const done = {
@@ -377,7 +380,7 @@ export default function LaunchForm({ ethUsd, gitlawbUsd = null, initialChain = D
 
       setPhase({ k: "simulating" });
       const pub = getPublicClient(config, { chainId: CHAIN.id })!;
-      if (quote.key !== "eth") {
+      if (!isNativeQuote(quote)) {
         // ERC20 quote: the token must sort above the quote address — let the factory pick a salt that does.
         const [found] = await pub.readContract({
           address: FACTORY_ADDRESS,
@@ -442,6 +445,7 @@ export default function LaunchForm({ ethUsd, gitlawbUsd = null, initialChain = D
       await fetch(`/api/launch/sync?chain=${chain}&tx=${hash}`, { method: "POST" }).catch(() => {});
       if (buyHash) await fetch(`/api/launch/sync?chain=${chain}&tx=${buyHash}`, { method: "POST" }).catch(() => {});
       setPhase({ k: "done", hash, token });
+      refreshLive(); // the feed and totals show it now, not at the next poll
       toast({ kind: "launch", title: `${name.trim()} is live on ${CHAIN_LABEL}`, sub: "Liquidity locked forever. Taking you to your token.", chain, token, symbol: symbolClean, celebrate: true });
       if (bought !== null) toast({ kind: "buy", title: `You bought ${bought.exact ? "" : "about "}${fmtCompact(Number(bought.out) / 1e18)} ${symbolClean}`, sub: "Buy confirmed on " + CHAIN_LABEL, chain, token, symbol: symbolClean });
       if (buyProblem) toast({ kind: "info", title: "Launched, but the first buy did not go through", sub: `${buyProblem} You can buy on the token page.`, chain, token, symbol: symbolClean });
@@ -508,7 +512,7 @@ export default function LaunchForm({ ethUsd, gitlawbUsd = null, initialChain = D
                 <h2 className="text-sm font-semibold text-ink">Chain</h2>
                 <span className="text-xs text-muted">same launch, same rules, on every chain</span>
               </div>
-              <div className="grid sm:grid-cols-3 gap-2">
+              <div className="grid sm:grid-cols-2 gap-2">
                 {CHAIN_KEYS.map((k) => {
                   const active = chain === k;
                   const ok = launchpad(k).configured;
@@ -525,6 +529,9 @@ export default function LaunchForm({ ethUsd, gitlawbUsd = null, initialChain = D
                         setStock(null);
                         setStockQ("");
                         setStockHits([]);
+                        setStockTotal(0);
+                        setStockMatched(0);
+                        setStockAnswered(null);
                         setMcapPick(null);
                         setCustomMcap("");
                       }}
@@ -541,7 +548,7 @@ export default function LaunchForm({ ethUsd, gitlawbUsd = null, initialChain = D
                   );
                 })}
               </div>
-              {/* every chain offers at least one fixed quote plus tokenized stocks; Base also offers TWIG, Robinhood Chain GITLAWB */}
+              {/* every chain offers at least one fixed quote; Base and Robinhood Chain add tokenized stocks */}
               {cfg.quotes.length > 0 ? (
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -557,34 +564,7 @@ export default function LaunchForm({ ethUsd, gitlawbUsd = null, initialChain = D
                   </div>
                   <p className="text-xs text-muted">
                     {/* the picked quote key, not the resolved quote: with Stock chosen and no stock yet, the quote still falls back to the first one */}
-                    {quoteKey === "stock" ? (CHAIN_COPY[chain].stock?.pays ?? "") : quote.key === "usdg" || quote.key === "usdc" ? `Buyers pay with ${quote.symbol}; market cap and fees are in dollars.` : isBrandQuote ? `Buyers pay with ${quote.symbol}; fees are paid in ${quote.symbol}, or burned.` : "Buyers pay with ETH."}
-                  </p>
-                  {brandQuote && quote.key !== brandQuote.key ? (
-                    <button type="button" onClick={() => { setQuoteKey(brandQuote.key); setMcapPick(null); setCustomMcap(""); }} className="inline-flex items-center gap-1.5 text-xs text-muted transition-colors hover:text-ink motion-reduce:transition-none" title={`Pair with ${brandQuote.symbol} and your token carries the ${brandQuote.symbol} badge everywhere on the site`}>
-                      Pair with {brandQuote.symbol}, get the <QuoteBrandBadge quoteKey={brandQuote.key} /> badge
-                    </button>
-                  ) : null}
-                </div>
-              ) : null}
-              {isBrandQuote ? (
-                <div className="space-y-2">
-                  <span className="inline-flex items-center gap-2 h-9 pl-1.5 pr-3 rounded-full border border-brand bg-brand-soft text-brand text-sm font-semibold">
-                    {quote.logo ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={quote.logo} alt="" width={22} height={22} className="rounded-md" />
-                    ) : null}
-                    {quote.symbol}
-                    <span className="font-normal text-xs opacity-80">{quote.name}</span>
-                    {quote.usd ? <span className="font-mono text-xs opacity-80">{fmtUsd(quote.usd)}</span> : <span className="font-mono text-xs opacity-60">price unavailable</span>}
-                  </span>
-                  <p className={helper}>
-                    Your token carries the <QuoteBrandBadge quoteKey={quote.key} /> badge on the launch list, trending, the activity feed, its page and its share card.{" "}
-                    {quote.key === "twig" ? (
-                      <>TWIG is Twigpine&apos;s token on Base: a 1:1 wrapper of GITLAWB that anyone can wrap or unwrap any time, with no fee. No owner, no transfer restrictions. Name no beneficiary and the fees are burned as TWIG when collected. Priced at GITLAWB&apos;s price, from the Uniswap v4 WETH/GITLAWB pool on Base.</>
-                    ) : (
-                      <>GITLAWB is Twigpine&apos;s token{CHAIN_COPY[chain].gitlawbOrigin}: an ordinary ERC-20, no transfer restrictions, no issuer switch. Name no beneficiary and the fees are burned as GITLAWB when collected. Price from the Uniswap v4 WETH/GITLAWB pool on Base.</>
-                    )}{" "}
-                    <a href={quote.key === "twig" ? TWIG_WRAP_URL : GITLAWB_SITE} target="_blank" rel="noreferrer" className="underline decoration-line underline-offset-2 hover:text-ink">{quote.key === "twig" ? "wrap.twigpine.com" : "twigpine.com"} ↗</a>
+                    {quoteKey === "stock" ? (CHAIN_COPY[chain].stock?.pays ?? "") : quote.key === "usdg" || quote.key === "usdc" ? `Buyers pay with ${quote.symbol}; market cap and fees are in dollars.` : `Buyers pay with ${quote.symbol}.`}
                   </p>
                 </div>
               ) : null}
@@ -644,7 +624,7 @@ export default function LaunchForm({ ethUsd, gitlawbUsd = null, initialChain = D
                               setCustomMcap("");
                             }}
                             className="inline-flex items-center gap-1.5 h-8 pl-1.5 pr-2.5 rounded-full border border-line bg-card text-xs font-semibold text-ink hover:border-ink/40"
-                            title={h.name}
+                            title={h.issued === false ? `${h.name}: none issued yet` : h.name}
                           >
                             {h.logo ? (
                               // eslint-disable-next-line @next/next/no-img-element
@@ -652,11 +632,24 @@ export default function LaunchForm({ ethUsd, gitlawbUsd = null, initialChain = D
                             ) : null}
                             {h.symbol}
                             {h.usd ? <span className="font-mono font-normal text-muted">{fmtUsd(h.usd)}</span> : null}
+                            {h.issued === false ? <span className="font-normal text-muted">not issued yet</span> : null}
                           </button>
                         </li>
                       ))}
                       {stockHits.length === 0 ? <li className="text-xs text-muted">{CHAIN_COPY[chain].stock?.empty}</li> : null}
                     </ul>
+                  ) : null}
+                  {/* a listed stock with no supply: the launch works, but until the issuer puts some in circulation nobody holds any to buy with */}
+                  {stock?.issued === false ? (
+                    <p className={helper}>
+                      None of {stock.symbol} has been issued yet, so nobody holds any and nobody can buy your token with it until Coinbase issues some. You can still launch now.
+                    </p>
+                  ) : null}
+                  {/* the list is one page: say how many more there are, or the rest stays invisible (a broad search like "S" has more matches than fit) */}
+                  {stockMore > 0 ? (
+                    <p className={helper}>
+                      {stockQ.trim() ? `Showing ${stockHits.length} of ${stockHits.length + stockMore} matches. Keep typing to narrow it down.` : `Showing ${stockHits.length} of ${stockHits.length + stockMore}. Search a ticker or a company name for the rest.`}
+                    </p>
                   ) : null}
                   <p className={helper}>{CHAIN_COPY[chain].stock?.issuer}</p>
                 </div>
@@ -794,11 +787,17 @@ export default function LaunchForm({ ethUsd, gitlawbUsd = null, initialChain = D
                   <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-mono text-muted">{entry.unit === "usd" ? "USD" : quote.symbol}</span>
                 </div>
               </div>
+              {/* a stock without a price feed (most Coinbase stocks) has no dollar presets: say why the box wants stock units */}
+              {quote.key === "stock" && entry.unit === "quote" ? (
+                <p className={helper}>
+                  {quote.symbol} has no USD price here: enter the starting market cap in {quote.symbol}.
+                </p>
+              ) : null}
               {fdvPreview !== null && tokensPerEth !== null ? (
                 <p className="rounded-xl border border-line bg-paper px-4 py-3 text-sm text-body">
                   Opens at <span className="font-mono font-bold text-ink tnum">{cap(fdvPreview).main}</span>
-                  <span className="font-mono text-muted tnum"> · {cap(fdvPreview).detail}</span> fully diluted. The first {isBrandQuote ? "1M " : ""}{quote.symbol} buys about{" "}
-                  <span className="font-mono font-bold text-ink tnum">{fmtCompact(tokensPerEth * (isBrandQuote ? 1e6 : 1), 0)}</span> tokens, then the price climbs along the curve.
+                  <span className="font-mono text-muted tnum"> · {cap(fdvPreview).detail}</span> fully diluted. The first {quote.symbol} buys about{" "}
+                  <span className="font-mono font-bold text-ink tnum">{fmtCompact(tokensPerEth, 0)}</span> tokens, then the price climbs along the curve.
                 </p>
               ) : null}
             </section>
@@ -916,6 +915,8 @@ export default function LaunchForm({ ethUsd, gitlawbUsd = null, initialChain = D
                   </dl>
                   <p className={helper}>Includes price impact and the pool fee; the exact amount is quoted on-chain right before the buy.</p>
                 </div>
+              ) : suggestion.reason === "not-issued" ? (
+                <p className={helper}>Nothing suggested: no {quote.symbol} has been issued yet, so there is none to buy with. The launch stays free.</p>
               ) : suggestion.reason === "insufficient" ? (
                 <p className={helper}>Suggested {fmtQuoteUnits(Number(defaultFirstBuy(quote)), quote.decimals)} {quote.symbol}, but this wallet {sharedGas ? `does not hold enough ${quote.symbol} for the buy plus its gas` : "holds only gas"}. The launch stays free; you can buy on the token page later.</p>
               ) : suggestion.reason === "no-gas" ? (
@@ -957,7 +958,7 @@ export default function LaunchForm({ ethUsd, gitlawbUsd = null, initialChain = D
               <p className="text-xs text-muted leading-relaxed">
                 One transaction on {CHAIN_LABEL}: deploys the token, creates the Uniswap v4 pool ({quote.symbol} / your token), locks 100% of the supply in it forever, and registers the fee routing. Cost: gas only, usually a few cents.
                 Nothing is refundable and nothing can be edited afterwards.
-                {initialBuyRaw ? ` Then a second transaction buys ${initialBuyLabel} of your token${quote.key !== "eth" ? " (with a one-time approval the first time)" : ""}; if you reject it, the launch still stands.` : ""}
+                {initialBuyRaw ? ` Then a second transaction buys ${initialBuyLabel} of your token${!isNativeQuote(quote) ? " (with a one-time approval the first time)" : ""}; if you reject it, the launch still stands.` : ""}
               </p>
             </section>
           </Step>
@@ -971,7 +972,6 @@ export default function LaunchForm({ ethUsd, gitlawbUsd = null, initialChain = D
           <div className="mt-4 flex items-center justify-between gap-2 border-t border-line pt-4">
             <p className="text-xs font-medium text-ink">At launch</p>
             <span className="flex items-center gap-1.5">
-              <QuoteBrandBadge quoteKey={quote.key} size="md" />
               <FeeChip lpFee={feePips} mode={feeMode} />
             </span>
           </div>
@@ -1025,9 +1025,8 @@ function Step({ n, done, last = false, icon, children }: { n: number; done: bool
 
 /** A quote's mark in the picker: the bundled logo where there is one, a plain glyph for the rest. */
 function QuoteMark({ k }: { k: Quote["key"] }) {
-  if (k === "twig") return <TwigMark size={14} className="rounded-[3px]" />;
-  if (k === "gitlawb") return <GitlawbMark size={14} className="rounded-[3px]" />;
   if (k === "stock") return <ChartCandlestick size={14} aria-hidden="true" className="shrink-0" />;
+  if (k === "hype") return <Coins size={14} aria-hidden="true" className="shrink-0" />; // no bundled HYPE mark yet
   if (k === "eth" || k === "usdc") {
     // eslint-disable-next-line @next/next/no-img-element
     return <img src={k === "eth" ? "/brand/ethereum.svg" : "/brand/usdc.svg"} alt="" width={14} height={14} className="shrink-0" />;

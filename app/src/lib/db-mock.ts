@@ -12,6 +12,9 @@ type NonceRow = {
 };
 
 type MockState = {
+  // Optional route-test dependencies; the defaults below keep existing edit tests unchanged.
+  query?: (sql: string, values: unknown[]) => Promise<unknown[]>;
+  publicClient?: object;
   nonceRows: Record<string, NonceRow>;
   launcherRows: Record<string, { launcher: string; name: string; symbol: string }>;
   metaInserted: boolean;
@@ -22,6 +25,11 @@ type MockState = {
   // unreachable transport, so the RPC-outage path is exercised through viem
   // itself rather than a hand-rolled stub.
   transportOutage: boolean;
+  // What getLaunchTotals' one aggregation over bb_launches returns: a row per (chain, quote).
+  launchTotalsRows: { chain_id: number; quote: string; launches: bigint; trades: bigint; volume: string; burned: string; creators: string; volume_usd?: number; collected_usd?: number; burned_usd?: number; volume_unpriced?: string; collected_unpriced?: string; burned_unpriced?: string }[];
+  // What the B20 node (chain-mock's b20Client) answers to totalSupply(), per address; "fail" = that call fails, null = the node is down.
+  b20Supply: Record<string, bigint | "fail"> | null;
+  b20SupplyReads: number;
 };
 
 declare global {
@@ -38,6 +46,9 @@ export function resetMock() {
     verifyShouldThrow: false,
     verifyResult: true,
     transportOutage: false,
+    launchTotalsRows: [],
+    b20Supply: null,
+    b20SupplyReads: 0,
   };
 }
 
@@ -66,6 +77,8 @@ function fakeDb(strings: TemplateStringsArray, ...values: unknown[]): Promise<an
   const sql = strings.join("?");
   const m = getMock();
 
+  if (m.query) return m.query(sql, values);
+
   // UPDATE bb_edit_nonces SET used_at = now() ... RETURNING nonce
   // Checks all predicates from applySignedEdit: nonce, chain_id, token,
   // wallet, used_at IS NULL, expires_at > now(), and the exact signed expiry.
@@ -86,6 +99,11 @@ function fakeDb(strings: TemplateStringsArray, ...values: unknown[]): Promise<an
     if (new Date(row.expires_at).getTime() <= Date.now()) return Promise.resolve([] as any[]);
     row.used_at = new Date().toISOString();
     return Promise.resolve([{ nonce }] as any[]);
+  }
+
+  // platform totals (getLaunchTotals)
+  if (sql.includes("GROUP BY l.chain_id, l.quote") && sql.includes("AS volume_unpriced")) {
+    return Promise.resolve(m.launchTotalsRows as any[]);
   }
 
   // launcher lookup (issueNonce and applySignedEdit)
@@ -131,6 +149,10 @@ function fakeDb(strings: TemplateStringsArray, ...values: unknown[]): Promise<an
   }
 };
 
+// postgres.js helpers the indexer uses inside its queries; the value is passed through as it is
+(fakeDb as any).json = (value: unknown) => value;
+(fakeDb as any).unsafe = (text: string) => text;
+
 export function maybeDb(): any | null {
   return fakeDb as any;
 }
@@ -143,4 +165,5 @@ export function db(): any {
   return fakeDb as any;
 }
 
+export { uniqueViolation, errMessage } from "./pg.ts";
 export type { Db };
