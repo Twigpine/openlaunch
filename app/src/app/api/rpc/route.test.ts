@@ -295,7 +295,7 @@ test("IPv6 clients share one budget per /64", async (t) => {
 test("every client together stays inside the shared budget", async (t) => {
   frozenBudgets(t);
   const previous = process.env.RPC_PROXY_CALLS_PER_SECOND;
-  process.env.RPC_PROXY_CALLS_PER_SECOND = "1"; // a burst of one full batch
+  process.env.RPC_PROXY_CALLS_PER_SECOND = "0.1"; // 100 seconds' worth is 10 calls, raised to one full batch
   t.after(() => { if (previous === undefined) delete process.env.RPC_PROXY_CALLS_PER_SECOND; else process.env.RPC_PROXY_CALLS_PER_SECOND = previous; });
   const upstream = t.mock.method(globalThis, "fetch", async (_input: unknown, init?: RequestInit) => Response.json(upstreamBody(init).map((r) => result(r.id))));
   assert.equal((await POST(requestFrom("203.0.113.1", reads(20)))).status, 200);
@@ -306,6 +306,35 @@ test("every client together stays inside the shared budget", async (t) => {
   assert.equal(upstream.mock.callCount(), 1);
   // all-denied requests cost the shared budget nothing
   assert.equal((await POST(requestFrom("203.0.113.3", [call(1, "eth_sendRawTransaction")]))).status, 200);
+  t.mock.timers.tick(9_000);
+  assert.equal((await POST(requestFrom("203.0.113.4", reads(1)))).status, 429);
   t.mock.timers.tick(1_000);
-  assert.equal((await POST(requestFrom("203.0.113.4", reads(1)))).status, 200, "one second refills one call");
+  assert.equal((await POST(requestFrom("203.0.113.4", reads(1)))).status, 200, "ten seconds refill one call");
 });
+
+test("a spent client gets five calls a second back", async (t) => {
+  frozenBudgets(t);
+  t.mock.method(globalThis, "fetch", async (_input: unknown, init?: RequestInit) => Response.json(upstreamBody(init).map((r) => result(r.id))));
+  const ip = "198.51.100.10";
+  for (let i = 0; i < 15; i++) assert.equal((await POST(requestFrom(ip, reads(20)))).status, 200);
+  t.mock.timers.tick(1_000);
+  assert.equal((await POST(requestFrom(ip, reads(5)))).status, 200);
+  assert.equal((await POST(requestFrom(ip, reads(1)))).status, 429);
+});
+
+for (const value of [undefined, "", "0", "-5", "junk"]) {
+  test(`the shared budget defaults to a 2,000-call burst and 20 calls a second (setting: ${value === undefined ? "unset" : JSON.stringify(value)})`, async (t) => {
+    frozenBudgets(t);
+    const previous = process.env.RPC_PROXY_CALLS_PER_SECOND;
+    if (value === undefined) delete process.env.RPC_PROXY_CALLS_PER_SECOND; else process.env.RPC_PROXY_CALLS_PER_SECOND = value;
+    t.after(() => { if (previous === undefined) delete process.env.RPC_PROXY_CALLS_PER_SECOND; else process.env.RPC_PROXY_CALLS_PER_SECOND = previous; });
+    t.mock.method(globalThis, "fetch", async (_input: unknown, init?: RequestInit) => Response.json(upstreamBody(init).map((r) => result(r.id))));
+    let client = 0;
+    const fresh = () => `192.0.2.${++client}`; // a new address each time, so only the shared budget can refuse
+    for (let i = 0; i < 100; i++) assert.equal((await POST(requestFrom(fresh(), reads(20)))).status, 200);
+    assert.equal((await POST(requestFrom(fresh(), reads(1)))).status, 429, "the burst is spent");
+    t.mock.timers.tick(1_000);
+    assert.equal((await POST(requestFrom(fresh(), reads(20)))).status, 200, "one second refills 20 calls");
+    assert.equal((await POST(requestFrom(fresh(), reads(1)))).status, 429, "and no more");
+  });
+}

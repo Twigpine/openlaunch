@@ -42,13 +42,15 @@ const MAX_BATCH = 20;
 // Per client: an IPv4 address, or an IPv6 /64 (addressKey), so moving to another address in one's own block buys no
 // fresh budget. A page reads a few balances every 15 s; the burst covers a cold page load and a wallet connecting.
 const CLIENT_BURST = 300; // calls
-const CLIENT_PER_S = 10;
-// For every client together, per machine (Fly runs two): what the proxy may send to a chain's upstream, so a crowd of
-// addresses cannot spend the quota either. RPC_PROXY_CALLS_PER_SECOND sets it; blank, zero or junk means the default.
+const CLIENT_PER_S = 5;
+// For every client together, per running machine: what the proxy may send to a chain's upstream, so a crowd of addresses
+// cannot spend the quota either. The steady rate bounds the bill (20 calls/s all month is about 1.3 billion Alchemy
+// compute units at 26 per eth_call); the burst absorbs a real spike of visitors.
+// RPC_PROXY_CALLS_PER_SECOND sets the rate; blank, zero or junk means the default.
 // Base's B20 replay goes to another node (b20RpcUrl), never the keyed provider, and resends only calls just charged
 // here, so that node stays inside the same rate.
-const ALL_CLIENTS_PER_S = 100;
-const ALL_CLIENTS_BURST_SECONDS = 20;
+const ALL_CLIENTS_PER_S = 20;
+const ALL_CLIENTS_BURST_SECONDS = 100;
 // a 20-call batch of ordinary calldata fits; a huge body is refused before it is buffered
 const MAX_BODY_BYTES = 256 * 1024;
 // a block with its transactions or a long fee history can answer with megabytes; the proxy must not buffer an unbounded one
