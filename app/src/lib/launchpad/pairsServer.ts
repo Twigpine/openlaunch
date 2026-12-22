@@ -362,7 +362,8 @@ let monitoring = false;
 export async function pairsTick(now = Date.now()): Promise<void> {
   const db = maybeDb();
   if (!db) return;
-  if (now - lastSample >= PAIR_SAMPLE_EVERY_MS) {
+  // by clock minute (one row per minute), not by time elapsed: a tick landing just under a minute later must not skip one
+  if (Math.floor(now / PAIR_SAMPLE_EVERY_MS) !== Math.floor(lastSample / PAIR_SAMPLE_EVERY_MS)) {
     lastSample = now;
     const v4 = (await loadPairs()).filter((p) => p.status !== "delisted" && p.price_kind === "univ4");
     await Promise.all(v4.map((p) => samplePairSpot(p).catch((e) => console.warn(`[pairs] sample ${p.symbol}:`, e instanceof Error ? e.message : e))));

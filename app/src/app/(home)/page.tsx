@@ -5,8 +5,8 @@ import LaunchList from "@/components/launchpad/LaunchList";
 import LiveRiver from "@/components/launchpad/LiveRiver";
 import JustLaunched from "@/components/launchpad/JustLaunched";
 import { PostsFeed } from "@/components/launchpad/Posts";
-import { listFeed } from "@/lib/launchpad/postsServer";
-import { VOLUME_WINDOWS, getLaunchFeed, getTrending, isTrendingSource, listLaunchesPage, parseSort, trendingFrom, withBoardTape, type VolumeWindow } from "@/lib/launchpad/queries";
+import { liveFeed, liveList, livePosts, liveTrending } from "@/lib/launchpad/liveCache";
+import { VOLUME_WINDOWS, isTrendingSource, parseSort, trendingFrom, withBoardTape, type VolumeWindow } from "@/lib/launchpad/queries";
 import { JUST_LAUNCHED_SIZE, PAGE_SIZE } from "@/lib/launchpad/paging";
 import { ethUsd } from "@/lib/launchpad/ethPrice";
 import { LAUNCHPAD_CONFIGURED, visibleChainOr } from "@/lib/launchpad/config";
@@ -42,11 +42,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ s
   const layout = parseLayout((await cookies()).get(LAYOUT_COOKIE)?.value);
   const listOpts = { sort, window, chain, filter, mcap, limit: PAGE_SIZE, ethUsd: usd };
   const [page, feed, fresh, posts, fetchedTrending, boost] = await Promise.all([
-    listLaunchesPage(listOpts),
-    getLaunchFeed(RIVER_SEED, usd),
-    listLaunchesPage({ sort: "new", limit: JUST_LAUNCHED_SIZE, ethUsd: usd }),
-    listFeed(30),
-    isTrendingSource(listOpts) ? null : getTrending(usd),
+    liveList(listOpts),
+    liveFeed(usd, RIVER_SEED),
+    liveList({ sort: "new", limit: JUST_LAUNCHED_SIZE, ethUsd: usd }),
+    livePosts(),
+    isTrendingSource(listOpts) ? null : liveTrending(usd),
     boostLaneOrNull(usd),
   ]);
   const trending = await withBoardTape(fetchedTrending ?? trendingFrom(page.items)); // the default view's first page doubles as the strip's candidates; the tapes are the cards' recent trades

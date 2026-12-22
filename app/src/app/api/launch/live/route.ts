@@ -2,18 +2,16 @@ import { NextResponse } from "next/server";
 import { visibleChainOr } from "@/lib/launchpad/config";
 import { isFilter } from "@/lib/launchpad/search";
 import { clampLimit } from "@/lib/launchpad/paging";
-import { VOLUME_WINDOWS, getLaunchFeed, getLaunchTotals, getTrending, isTrendingSource, listLaunchesPage, parseSort, trendingFrom, type VolumeWindow } from "@/lib/launchpad/queries";
+import { VOLUME_WINDOWS, isTrendingSource, parseSort, trendingFrom, type VolumeWindow } from "@/lib/launchpad/queries";
 import { ethUsd } from "@/lib/launchpad/ethPrice";
-import { memo } from "@/lib/launchpad/memo";
-import { listFeed } from "@/lib/launchpad/postsServer";
-import { FEED_POSTS_LIMIT, feedPostsKey } from "@/lib/launchpad/posts-paging";
+import { liveFeed, liveList, livePosts, liveTotals, liveTrending } from "@/lib/launchpad/liveCache";
 import { API_MCAP_DEFAULT, MCAP_POLICY_VERSION, parseMcapMode } from "@/lib/launchpad/mcap-policy";
 import { boostEnabled, boostLaneOrNull } from "@/lib/launchpad/boostServer";
 
 export const dynamic = "force-dynamic";
 
 /**
- * One request for everything live on a page (feed, totals, optional list). Polled every ~5s by LiveProvider. Every
+ * One request for everything live on a page (feed, totals, optional list). Polled every LIVE_POLL_MS by LiveProvider. Every
  * answer says whether BOOST is on (one boolean); the Boosted lane itself comes only with ?boost=1, which LiveProvider
  * adds while a lane is on screen, so other pages never download its cards.
  */
@@ -31,16 +29,16 @@ export async function GET(req: Request) {
   const wantsBoost = u.searchParams.get("boost") === "1";
   try {
     const usd = await ethUsd();
-    const listOpts = sort ? { sort, window, chain, filter, mcap, limit, offset: 0, ethUsd: usd } : null;
+    const listOpts = sort ? { sort, window, chain, filter, mcap, limit, ethUsd: usd } : null;
     // the home list's first page is the strip's candidate set: rank it instead of running the live query a second time;
     // any other view fetches the strip in the same batch as everything else
     const deriveTrending = listOpts !== null && isTrendingSource(listOpts);
     const [feed, totals, page, posts, fetchedTrending, boost] = await Promise.all([
-      memo("feed", 2_000, () => getLaunchFeed(24, usd)),
-      memo("totals", 2_000, () => getLaunchTotals(usd)),
-      listOpts ? memo(`list:${chain ?? "all"}:${sort}:${window}:${filter ?? "-"}:${mcap}:${MCAP_POLICY_VERSION}:${limit}`, 2_000, () => listLaunchesPage(listOpts)) : Promise.resolve(null),
-      memo(feedPostsKey(0), 2_000, () => listFeed(FEED_POSTS_LIMIT, 0)), // the same entry /api/posts?feed=1 serves
-      deriveTrending ? Promise.resolve(null) : memo("trending", 2_000, () => getTrending(usd)),
+      liveFeed(usd),
+      liveTotals(usd),
+      listOpts ? liveList(listOpts) : Promise.resolve(null),
+      livePosts(), // the same entry /api/posts?feed=1 serves
+      deriveTrending ? Promise.resolve(null) : liveTrending(usd),
       // the switch is read on every poll, so turning BOOST off reaches open tabs within one tick; a failed read sends nothing
       wantsBoost ? boostLaneOrNull(usd) : Promise.resolve(null),
     ]);

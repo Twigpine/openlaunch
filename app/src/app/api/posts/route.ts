@@ -3,9 +3,10 @@ import { isAddress } from "viem";
 import { isChainKey } from "@/lib/chainPublic";
 import { SIGNED_BODY_MAX, clientIp, readJson } from "@/lib/http";
 import { rateLimited } from "@/lib/launchpad/editServer";
-import { createPost, listFeed, listTokenPosts } from "@/lib/launchpad/postsServer";
+import { createPost, listTokenPosts } from "@/lib/launchpad/postsServer";
+import { livePosts } from "@/lib/launchpad/liveCache";
 import { memo } from "@/lib/launchpad/memo";
-import { FEED_POSTS_LIMIT, feedPostsKey, parseFeedPaging, parseTokenPostsPaging, postsCursorKey } from "@/lib/launchpad/posts-paging";
+import { parseFeedPaging, parseTokenPostsPaging, postsCursorKey } from "@/lib/launchpad/posts-paging";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +16,7 @@ export async function GET(req: Request) {
   if (u.searchParams.get("feed")) {
     const { offset } = parseFeedPaging({ offset: u.searchParams.get("offset") });
     try {
-      return NextResponse.json({ posts: await memo(feedPostsKey(offset), 2_000, () => listFeed(FEED_POSTS_LIMIT, offset)) }, { headers: { "cache-control": "no-store" } });
+      return NextResponse.json({ posts: await livePosts(offset) }, { headers: { "cache-control": "no-store" } });
     } catch (err) {
       console.error("[posts] feed failed:", err instanceof Error ? err.message : err);
       return NextResponse.json({ error: "could not load feed" }, { status: 502 });
