@@ -8,7 +8,7 @@ No platform fee anywhere. Contracts live in `../contracts` (`LaunchFactory.sol`,
 `LaunchToken.sol`; design in `../contracts/docs/LAUNCHPAD.md`).
 
 Next 16 app router, React 19, Tailwind 4, wagmi 3 + viem 2, Postgres (postgres.js). Runs on Fly.io
-(two web machines + an attached Postgres with WAL backups to Tigris); see `LAUNCH.md` for the runbook.
+(one always-on web machine, a second that starts under load, and an attached Postgres with WAL backups to Tigris); see `LAUNCH.md` for the runbook.
 
 ## Pages / API
 - `/` list (new · active · volume · market cap) + live tape · `/launch` form · `/t/<token>` trade + fees
