@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.1.1](https://github.com/Twigpine/openlaunch/compare/v1.1.0...v1.1.1) (2026-12-22)
+
+
+### Bug fixes
+
+* **api:** charge wallet quotas only for fresh signed writes ([#153](https://github.com/Twigpine/openlaunch/issues/153)) ([9b9551f](https://github.com/Twigpine/openlaunch/commit/9b9551f6e8fabf2fe0c66469a159879812700fab))
+
+
+### Performance
+
+* **indexer:** scan each chain on its own schedule, once across machines ([#168](https://github.com/Twigpine/openlaunch/issues/168)) ([80f01a9](https://github.com/Twigpine/openlaunch/commit/80f01a968312d7ee3df3e78b3cfcd17c0f952332))
+* **live:** share live reads between polls and page loads, poll every 15 s ([#170](https://github.com/Twigpine/openlaunch/issues/170)) ([4075275](https://github.com/Twigpine/openlaunch/commit/4075275b3946eed1257fe6ac41abc570f7c39293))
+
 ## [1.1.0](https://github.com/Twigpine/openlaunch/compare/v1.0.1...v1.1.0) (2026-12-22)
 
 
