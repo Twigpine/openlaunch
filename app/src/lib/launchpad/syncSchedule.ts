@@ -16,10 +16,10 @@ export const SYNC_QUIET_S: Record<ChainKey, number> = { base: 300, robinhood: 18
 /** Further behind than this after its last run, a chain is catching up: scanned on every tick. */
 export const SYNC_BEHIND_BLOCKS = 2000;
 export const SYNC_CATCH_UP_S = 20;
-/** Taken off every wait. last_run_at is written when a run ends, so without it a tick exactly one wait later just misses. */
+/** Taken off every wait, so a tick that comes a moment early does not make the chain wait for the next one. */
 export const SYNC_SLACK_S = 10;
 
-/** The waits in seconds, slack taken off, as the claim query compares them with the time since last_run_at. */
+/** The waits in seconds, slack taken off, as the claim query compares them with the time since claimed_at. */
 export function syncWaits(chain: ChainKey): { catchUp: number; active: number; quiet: number } {
   return { catchUp: SYNC_CATCH_UP_S - SYNC_SLACK_S, active: SYNC_ACTIVE_S - SYNC_SLACK_S, quiet: SYNC_QUIET_S[chain] - SYNC_SLACK_S };
 }

@@ -36,6 +36,7 @@ test("a chain is claimed before it is polled, and one not due does no chain read
   const claim = poll.indexOf("await claimChain(c)");
   assert.ok(claim > 0 && claim < poll.indexOf("out[c] = await pollLaunches(c)"));
   assert.match(poll, /if \(wait !== null\) \{\n\s*out\[c\] = \{ status: "skipped", reason: wait \};\n\s*return;/);
+  assert.match(indexer, /UPDATE bb_launch_sync_cursor c SET claimed_at = now\(\)\n/, "a claim leaves last_run_at to the run that finishes");
   assert.match(poll, /return publicError\(e, "sync failed"\);/, "a claim that failed is not reported as not due");
   assert.match(read("./loop.ts"), /r\.reason !== NOT_DUE/, "waiting its turn is not worth a warning");
 });

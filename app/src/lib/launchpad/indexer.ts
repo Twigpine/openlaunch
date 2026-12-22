@@ -747,9 +747,9 @@ export async function claimChain(chain: ChainKey): Promise<boolean> {
   const w = syncWaits(chain);
   await db`INSERT INTO bb_launch_sync_cursor (chain_id) VALUES (${cid}) ON CONFLICT DO NOTHING`;
   const rows = await db`
-    UPDATE bb_launch_sync_cursor c SET last_run_at = now()
+    UPDATE bb_launch_sync_cursor c SET claimed_at = now()
      WHERE c.chain_id = ${cid}
-       AND (c.last_run_at IS NULL OR c.last_run_at <= now() - make_interval(secs => CASE
+       AND (c.claimed_at IS NULL OR c.claimed_at <= now() - make_interval(secs => CASE
              WHEN c.cursor_block = 0 OR c.head_block - c.cursor_block > ${SYNC_BEHIND_BLOCKS} THEN ${w.catchUp}::float8
              WHEN c.last_error IS NOT NULL
                OR EXISTS (SELECT 1 FROM bb_launch_swaps s WHERE s.chain_id = ${cid} AND s.block_time > now() - make_interval(secs => ${SYNC_ACTIVE_WINDOW_S}::float8))
