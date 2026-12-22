@@ -18,15 +18,20 @@ test("a chain's scan is claimed once, when it is due", { skip: process.env.RUN_C
     "claim tests require an explicit loopback PostgreSQL host and port, without URL options");
   const name = `claim_test_${randomBytes(8).toString("hex")}`;
   const root = postgres(endpoint, { max: 1, onnotice: () => {} });
-  await root.unsafe(`CREATE DATABASE ${name}`);
   url.pathname = `/${name}`;
-  const sql = postgres(url.href, { max: 8, onnotice: () => {} });
+  const sql = postgres(url.href, { max: 8, onnotice: () => {} }); // connects on its first query
+  let created = false;
   t.after(async () => {
     resetMock();
-    await sql.end({ timeout: 5 });
-    await root.unsafe(`DROP DATABASE ${name}`);
-    await root.end({ timeout: 5 });
+    try {
+      await sql.end({ timeout: 5 });
+      if (created) await root.unsafe(`DROP DATABASE ${name}`);
+    } finally {
+      await root.end({ timeout: 5 });
+    }
   });
+  await root.unsafe(`CREATE DATABASE ${name}`);
+  created = true;
   await sql.unsafe(readFileSync(new URL("../../../db/schema.sql", import.meta.url), "utf8"));
   // the app's queries reach the mock as text with "?" for each value: numbered again, they run as they are
   getMock().query = async (text, values) => {
