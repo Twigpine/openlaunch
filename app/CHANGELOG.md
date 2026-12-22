@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.1.0](https://github.com/Twigpine/openlaunch/compare/v1.0.1...v1.1.0) (2026-12-22)
+
+
+### Features
+
+* **launch-details:** per‑launch metrics page and API ([#156](https://github.com/Twigpine/openlaunch/issues/156)) ([955d0de](https://github.com/Twigpine/openlaunch/commit/955d0de10a2f9a348700389650cdceb23e7e0315))
+
+
+### Bug fixes
+
+* **pairs:** sample pair prices by clock minute ([#162](https://github.com/Twigpine/openlaunch/issues/162)) ([fccdf9c](https://github.com/Twigpine/openlaunch/commit/fccdf9c9075067daf07ccf771269417440c2767d))
+
+
+### Performance
+
+* **fly:** one always-on shared-cpu-4x machine, a second on demand ([#163](https://github.com/Twigpine/openlaunch/issues/163)) ([3e8236e](https://github.com/Twigpine/openlaunch/commit/3e8236e55ee59d731ec6e321e7261396a3bf276c))
+
 ## [1.0.1](https://github.com/Twigpine/openlaunch/compare/v1.0.0...v1.0.1) (2026-11-13)
 
 
