@@ -29,8 +29,8 @@ export function pruneRateBuckets(map: Map<string, Bucket>, now: number, max: num
   }
 }
 
-/** Fixed-window limit: `max` hits per `windowMs` per key. */
-export function rateLimited(key: string, max = 10, windowMs = 60_000): boolean {
+/** Fixed-window limit: `max` hits per `windowMs` per key. `cost` is how many hits this one counts as (a batch is one per message). */
+export function rateLimited(key: string, max = 10, windowMs = 60_000, cost = 1): boolean {
   const now = Date.now();
   const b = buckets.get(key);
   if (!b || now - b.at > windowMs || b.windowMs !== windowMs) {
@@ -38,10 +38,10 @@ export function rateLimited(key: string, max = 10, windowMs = 60_000): boolean {
     // Only a brand-new key grows the map, so only it can need room made.
     if (b) buckets.delete(key);
     else if (buckets.size >= MAX_RATE_BUCKETS) pruneRateBuckets(buckets, now, MAX_RATE_BUCKETS - 1);
-    buckets.set(key, { n: 1, at: now, windowMs });
-    return false;
+    buckets.set(key, { n: cost, at: now, windowMs });
+    return cost > max;
   }
-  b.n += 1;
+  b.n += cost;
   // Keep a hot key away from the eviction edge: a burst of one-shot keys must not reset it first.
   buckets.delete(key);
   buckets.set(key, b);

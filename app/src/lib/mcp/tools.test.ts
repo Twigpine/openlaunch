@@ -48,7 +48,7 @@ test("list_launches passes defaults and the caller's options to the site's list 
   assert.deepEqual(seen, {
     sort: "live",
     window: "all",
-    mcap: "all",
+    mcap: "filtered",
     filter: null,
     chain: null,
     launcher: undefined,
@@ -204,11 +204,20 @@ test("list_community_pairs shows listed pairs only and filters by chain", async 
   assert.equal(every.count, 2);
 });
 
+test("list_community_pairs is paged", async () => {
+  const all = tools({ loadPairs: async () => Array.from({ length: 120 }, (_, i) => ({ chain: "base", status: "listed", symbol: `P${i}` })) });
+  type Page = { count: number; has_more: boolean; pairs: Array<{ symbol: string }> };
+  const first = (await run(all, "list_community_pairs")) as Page;
+  assert.deepEqual([first.count, first.has_more, first.pairs.length], [120, true, 50]);
+  const last = (await run(all, "list_community_pairs", { limit: 100, offset: 100 })) as Page;
+  assert.deepEqual([last.count, last.has_more, last.pairs.length, last.pairs[0].symbol], [120, false, 20, "P100"]);
+});
+
 test("get_points_leaderboard handles no public season and a live board", async () => {
   const none = tools({ publicSeason: async () => null });
   assert.deepEqual(await run(none, "get_points_leaderboard"), { season: null, board: "creator", rows: [], names: {} });
 
-  const season = { id: 7, slug: "s1" };
+  const season = { id: 7, slug: "s1", name: "Season 1", starts_at: "2026-01-01T00:00:00Z", ends_at: "2026-02-01T00:00:00Z", public: true, computed_at: null, computed_until: "2026-02-01T00:00:00Z", published_at: null, rules_version: 2 };
   let boardArgs: unknown[] = [];
   const all = tools({
     publicSeason: async () => season,
@@ -218,7 +227,7 @@ test("get_points_leaderboard handles no public season and a live board", async (
     },
   });
   assert.deepEqual(await run(all, "get_points_leaderboard", { board: "scout", limit: 2 }), {
-    season,
+    season: { name: "Season 1", starts_at: season.starts_at, ends_at: season.ends_at, ended: true, final: true, rules_version: 2 },
     board: "scout",
     rows: [{ rank: 1 }],
     names: { "0x1": "alice" },

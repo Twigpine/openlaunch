@@ -118,7 +118,7 @@ export function createMcpServer(options: McpServerOptions): {
         }
         const tool = byName.get(params.name);
         if (!tool) return failure(requestId, RPC_ERRORS.invalidParams, `unknown tool: ${params.name}`);
-        const rawArgs = params.arguments ?? {};
+        const rawArgs = params.arguments === undefined ? {} : params.arguments;
         if (!isPlainObject(rawArgs)) {
           return toolFailure(requestId, "tool arguments must be an object");
         }
