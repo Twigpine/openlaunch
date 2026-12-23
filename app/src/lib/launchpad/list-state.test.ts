@@ -33,3 +33,13 @@ test("interaction holds order and targets while refreshing market data", () => {
   assert.deepEqual(refreshInPlace([a, b], [c, { ...b, count: 4 }, { ...a, count: 3 }]), [{ ...a, count: 3 }, { ...b, count: 4 }]);
   assert.deepEqual(refreshInPlace([a, b], []), [a, b]);
 });
+
+test("live and gainers pages must match the valuation filter too; new, volume and holders do not depend on it", () => {
+  for (const sort of ["live", "gainers"]) {
+    const wanted = { sort, window: "all", mcap: "filtered" as const };
+    assert.equal(matchesListSelection(wanted, { ...wanted, mcap_policy: MCAP_POLICY_VERSION }), true);
+    assert.equal(matchesListSelection(wanted, { ...wanted, mcap: "all", mcap_policy: MCAP_POLICY_VERSION }), false);
+    assert.equal(matchesListSelection(wanted, { ...wanted, mcap_policy: 1 }), false, "a server still on the old rule");
+  }
+  for (const sort of ["new", "volume", "holders"]) assert.equal(matchesListSelection({ sort, window: "all", mcap: "filtered" }, { sort, window: "all", mcap: "all" }), true);
+});

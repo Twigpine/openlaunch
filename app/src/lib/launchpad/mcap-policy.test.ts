@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
-import { API_MCAP_DEFAULT, classifyMcap, MCAP_HIGH_USD, MCAP_SUPPORT_RATIO, parseMcapMode, type McapFacts } from "./mcap-policy.ts";
+import { API_MCAP_DEFAULT, classifyMcap, MCAP_HIGH_USD, MCAP_NOTES, MCAP_SUPPORT_RATIO, parseMcapMode, sortUsesMcapFilter, type McapFacts } from "./mcap-policy.ts";
+import { isTrendingSource, LAUNCH_SORTS } from "./queries.ts";
 
 /** Start with an unsupported high valuation and override only the facts relevant to each policy boundary. */
 const facts = (overrides: Partial<McapFacts> = {}): McapFacts => ({ startFdvQuote: 20_000_000, fdvQuote: 20_000_000, quoteUsd: 1, outsideVolumeQuote: 0, outsideTraders: 0, ...overrides });
@@ -11,10 +12,32 @@ test("small launches need no volume, trades or holders; DOTTIE remains included 
     assert.equal(classifyMcap(facts({ startFdvQuote: fdv, fdvQuote: fdv, outsideVolumeQuote: null, outsideTraders: null })), "included");
   }
 });
-test("both launch and current valuations must be high", () => {
-  assert.equal(classifyMcap(facts({ startFdvQuote: 25_000, fdvQuote: 50_000_000 })), "included");
+test("a high current valuation needs support whatever the launch started at", () => {
+  assert.equal(classifyMcap(facts({ startFdvQuote: 25_000, fdvQuote: 50_000_000 })), "limited-outside-trading");
+  assert.equal(classifyMcap(facts({ startFdvQuote: 25_000, fdvQuote: 50_000_000, outsideVolumeQuote: 50_000, outsideTraders: 3 })), "included");
   assert.equal(classifyMcap(facts({ startFdvQuote: 50_000_000, fdvQuote: 25_000 })), "included");
   assert.equal(classifyMcap(facts({ startFdvQuote: 1e35, fdvQuote: 1e35, outsideVolumeQuote: 0.02 })), "limited-outside-trading");
+});
+test("a dust start pushed to an absurd price by cents of trading is an outlier (Robinhood ETH-USDT, 2026-12-23)", () => {
+  const spiked = facts({ startFdvQuote: 6.08e-30, fdvQuote: 789_714_639_478_326, quoteUsd: 1520.66, outsideVolumeQuote: 0.0001, outsideTraders: 0 });
+  assert.equal(classifyMcap(spiked), "dust-start");
+  const fromTwoDollars = { ...spiked, startFdvQuote: 2 / 1520.66 };
+  assert.equal(classifyMcap(fromTwoDollars), "limited-outside-trading");
+  assert.equal(classifyMcap({ ...fromTwoDollars, outsideTraders: 50 }), "limited-outside-trading", "wallets alone do not support it: the volume is measured against the current valuation");
+});
+test("a start below $1 is an outlier at any current valuation and with any trading; $1 and up is not", () => {
+  for (const fdvQuote of [0.29, 240_000, MCAP_HIGH_USD - 1, 1e18]) assert.equal(classifyMcap(facts({ startFdvQuote: 0.99, fdvQuote, outsideVolumeQuote: 1e18, outsideTraders: 99 })), "dust-start");
+  assert.equal(classifyMcap(facts({ startFdvQuote: 1, fdvQuote: 240_000 })), "included");
+  assert.equal(classifyMcap(facts({ startFdvQuote: 0.001, fdvQuote: 1, quoteUsd: 1500 })), "included", "the start is measured in dollars, not quote units");
+  assert.equal(classifyMcap(facts({ startFdvQuote: 0.001, quoteUsd: null })), "unpriced", "no price, no verdict");
+  assert.deepEqual(Object.keys(MCAP_NOTES).sort(), ["dust-start", "limited-outside-trading"], "every hidden class has a note, and only those");
+});
+test("the filter covers the sorts a made-up price can climb, and Trending is only derived from a filtered page", () => {
+  assert.deepEqual(LAUNCH_SORTS.filter(sortUsesMcapFilter), ["live", "mcap", "gainers"]);
+  for (const sort of [null, undefined, "", "junk"]) assert.equal(sortUsesMcapFilter(sort), false);
+  assert.equal(isTrendingSource({ sort: "live", limit: 40, mcap: "filtered" }), true);
+  assert.equal(isTrendingSource({ sort: "live", limit: 40 }), true, "the list itself defaults to filtered");
+  assert.equal(isTrendingSource({ sort: "live", limit: 40, mcap: "all" }), false);
 });
 test("extreme valuations need enough lifetime volume and distinct meaningful outside wallets", () => {
   const start = MCAP_HIGH_USD;
