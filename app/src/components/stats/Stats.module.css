@@ -321,6 +321,10 @@
 }
 
 .topName a {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--color-ink);
   font-size: 13px;
   font-weight: 600;

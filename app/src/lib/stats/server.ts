@@ -2,7 +2,7 @@ import "server-only";
 import { CHAIN_KEYS, chainIdOf, chainKeyOf, type ChainKey } from "@/lib/chainPublic";
 import { maybeDb, type Db } from "@/lib/db";
 import { SYNCED_FOREVER } from "@/lib/launchpad/holders";
-import { memo } from "@/lib/launchpad/memo";
+import { forgetMemo, memo } from "@/lib/launchpad/memo";
 import {
   DEFAULT_STATS_WINDOW,
   emptyStatsDay,
@@ -282,7 +282,26 @@ export async function getProtocolStats(opts: { window?: StatsWindow; chain?: Cha
   }
 }
 
-/** The page and the API share one 30 s memo per window/chain. */
+/**
+ * How long one window/chain is reused. Each read aggregates the whole window (seconds for the long ones on the production
+ * machine), any visitor can ask for all 20 combinations, and the figures are daily: minutes of staleness cost nothing.
+ */
+export const STATS_TTL_MS = 5 * 60_000;
+
+/** One stats read at a time: each holds a pool connection for its whole snapshot, and the pool is five for the entire site. */
+let queue: Promise<unknown> = Promise.resolve();
+function oneAtATime<T>(read: () => Promise<T>): Promise<T> {
+  const next = queue.then(read, read);
+  queue = next.catch(() => undefined);
+  return next;
+}
+
+/** The page and the API share one memo per window/chain. A failed read is not kept, so stats return as soon as the database does. */
 export function getProtocolStatsCached(window: StatsWindow, chain: ChainKey | null): Promise<ProtocolStats> {
-  return memo(`stats:${window}:${chain ?? "all"}`, 30_000, () => getProtocolStats({ window, chain }));
+  const key = `stats:${window}:${chain ?? "all"}`;
+  return memo(key, STATS_TTL_MS, () => oneAtATime(async () => {
+    const stats = await getProtocolStats({ window, chain });
+    if (!stats.available) forgetMemo(key);
+    return stats;
+  }));
 }

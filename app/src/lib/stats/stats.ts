@@ -9,7 +9,9 @@ import { isChainKey, type ChainKey } from "../chainKeys.ts";
  * event from the quote's price in that event's own UTC hour. An event with no
  * price for its hour is excluded and counted (`unpriced_*`), never valued at
  * today's price. That is the honest figure for a chart; the home page totals
- * additionally fall back to the current price for those events.
+ * additionally fall back to the current price for those events. Trades quoted in
+ * a community pair are always among them: their price is never stored
+ * (lib/launchpad/usdLedger.ts).
  */
 
 export const STATS_WINDOWS = ["7d", "30d", "90d", "all"] as const;

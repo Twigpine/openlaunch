@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test, { beforeEach } from "node:test";
 import { getMock, resetMock } from "@/lib/db-mock";
 import { SYNCED_FOREVER } from "@/lib/launchpad/holders";
-import { getProtocolStats } from "./server.ts";
+import { clearMemo } from "@/lib/launchpad/memo";
+import { getProtocolStats, getProtocolStatsCached } from "./server.ts";
 
 const TOKEN = `0x${"ab".repeat(20)}`;
 const row = (name: string, holders: number, holders_synced_block: bigint | null) => ({
@@ -29,4 +30,31 @@ test("top launches report holders only after the transfer backfill completes, in
       `${window}: a partial backfill is not a count of zero`,
     );
   }
+});
+
+test("a good read is reused, a failed one is not, and reads never overlap", async () => {
+  clearMemo();
+  getMock().dbUnavailable = true;
+  assert.equal((await getProtocolStatsCached("7d", null)).available, false);
+  getMock().dbUnavailable = false;
+
+  let transactions = 0;
+  let open = 0;
+  let most = 0;
+  getMock().query = async (sql: string) => {
+    if (sql.includes("GROUPING SETS") && sql.includes("FROM bb_launches\n")) {
+      transactions += 1;
+      most = Math.max(most, ++open);
+      await new Promise((r) => setTimeout(r, 5));
+      open -= 1;
+    }
+    return [];
+  };
+  const [a, b] = await Promise.all([getProtocolStatsCached("7d", null), getProtocolStatsCached("7d", null)]);
+  assert.equal(a.available, true, "the outage was not remembered");
+  assert.equal(a, b);
+  assert.equal(transactions, 1, "one read answers both");
+  await Promise.all((["7d", "30d", "90d", "all"] as const).flatMap((w) => (["base", "arc"] as const).map((c) => getProtocolStatsCached(w, c))));
+  assert.equal(transactions, 9);
+  assert.equal(most, 1, "one database snapshot at a time");
 });

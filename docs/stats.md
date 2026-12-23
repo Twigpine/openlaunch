@@ -11,7 +11,7 @@ GET /api/stats?window=7d|30d|90d|all&chain=base|robinhood|arc|elysium&format=jso
 - `window` defaults to `30d`.
 - `chain` is optional; omitted means every configured chain.
 - `format=csv` returns the daily series as `text/csv` with a filename. The default is JSON.
-- The endpoint is `no-store`; the server memoizes one read per window/chain for 30 seconds.
+- The endpoint is `no-store`; the server reuses one read per window/chain for five minutes.
 - `available: false` means `DATABASE_URL` is unset or the aggregate read failed. The empty shapes are not zero facts.
 
 ## What is counted
@@ -40,9 +40,13 @@ or a historical close filled in by `scripts/usd-backfill.ts`. It is not "today's
 with no price for their hour are excluded from the USD sums and counted in `unpriced_*`; the page shows a warning when
 that happens.
 
-The home page hero uses the same stored trade-time values, but additionally falls back to the current quote price for
-events with no hourly value. That makes the hero's all-time USD figure slightly more complete than `/stats` when a
-feed was down. The difference is exactly the `unpriced_*` counts.
+Trades and fees quoted in a community pair are always unpriced here. Their price is never stored: an outside pool can be
+pushed for a minute, and a suspended pair must show no USD at all. So `usd_partial` is normally true for any window with
+community-pair trades, and a launch paired with one shows trades but no USD volume.
+
+The home page hero uses the same stored trade-time values, but values events with no stored price at the quote's current
+price. That makes its all-time USD figures higher than `/stats` by whatever those events are worth now. The `unpriced_*`
+fields count the events; they are not the dollar difference.
 
 ## Response shape
 
@@ -90,7 +94,7 @@ The CSV is the `series` only, one row per UTC day, with a `chain` column (`all` 
   trade. The index already stores each event's value; the stats read it rather than recomputing.
 - **Day buckets are UTC.** `to_char(date_trunc('day', block_time AT TIME ZONE 'UTC'), 'YYYY-MM-DD')` in every series
   query; the page labels the axis accordingly.
-- **One read per window/chain.** `getProtocolStatsCached` memoizes for 30 seconds; the page and the API share the memo,
+- **One read per window/chain.** `getProtocolStatsCached` reuses a read for five minutes and runs one read at a time; the page and the API share the memo,
   so a refresh does not multiply database queries.
 - **Fail soft, but never fake zeros.** A read failure returns `available: false` and empty shapes, and the page says
   so instead of drawing a zero chart.

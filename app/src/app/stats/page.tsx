@@ -101,7 +101,7 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
           {stats.totals.usd_partial ? (
             <p className={styles.warning}>
               <Info size={15} aria-hidden="true" />
-              <span>{n(stats.totals.unpriced_trades)} trades and {n(stats.totals.unpriced_fee_events)} fee events have no trade-time USD for their hour, so they are not in the USD sums. Counts and non-USD facts still include them.</span>
+              <span>{n(stats.totals.unpriced_trades)} trades and {n(stats.totals.unpriced_fee_events)} fee events have no stored USD value (community-pair trades never do), so they are not in the USD sums. Counts and non-USD facts still include them.</span>
             </p>
           ) : null}
 
@@ -155,9 +155,9 @@ export default async function StatsPage({ searchParams }: { searchParams: Promis
 
           <section className={styles.notes} aria-label="How these figures are calculated">
             <p>Every figure is an aggregate of the site&apos;s Postgres index of <code>bb_launches</code>, <code>bb_launch_swaps</code> and <code>bb_launch_fee_events</code>, which follow the factory, locker and Uniswap v4 PoolManager events. The chain is the source of truth; the index lags by a few blocks and a very new launch may not be synced yet.</p>
-            <p>USD is <strong>trade-time USD</strong>: the quote&apos;s price in the event&apos;s own UTC hour, fixed when the event was indexed. An event with no price for that hour is excluded from the USD sums and counted in the warning above. The home page totals additionally fall back to the current price for those events, so the two can differ when a price feed was down.</p>
+            <p>USD is <strong>trade-time USD</strong>: the quote&apos;s price in the event&apos;s own UTC hour, fixed when the event was indexed. An event with no price for that hour is excluded from the USD sums and counted in the warning above. Trades quoted in a community pair are always among them, because a pair&apos;s price is never stored. The home page totals value those events at the current price instead, so its USD figures can be higher.</p>
             <p>Fees to creators are collected quote fees minus burned quote fees. Token-side fee burns are not valued in USD. Holders shown on a launch are the indexed transfer-history count, not this page&apos;s aggregate.</p>
-            <p>Download the daily series as CSV above, or read <Link href="/api/stats">/api/stats</Link> with <code>window=7d|30d|90d|all</code> and <code>chain=base|robinhood|arc|elysium</code>. The same numbers are on this page, one memoized read per window. Method and field notes: <a href={`${BRAND_GITHUB}/blob/main/docs/stats.md`} target="_blank" rel="noreferrer">docs/stats.md<ArrowUpRight size={12} aria-hidden="true" /></a>.</p>
+            <p>Download the daily series as CSV above, or read <Link href="/api/stats">/api/stats</Link> with <code>window=7d|30d|90d|all</code> and <code>chain=base|robinhood|arc|elysium</code>. The same numbers are on this page, one read per window, refreshed every five minutes. Method and field notes: <a href={`${BRAND_GITHUB}/blob/main/docs/stats.md`} target="_blank" rel="noreferrer">docs/stats.md<ArrowUpRight size={12} aria-hidden="true" /></a>.</p>
           </section>
         </>
       )}

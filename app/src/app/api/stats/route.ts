@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
  * fixed at each trade's or fee's own UTC hour; events with no price for that
  * hour are excluded and counted, not valued at today's price. `available:false`
  * means the database is unset or the read failed — the empty shapes are not
- * facts. The page and this endpoint share one 30 s memo.
+ * facts. The page and this endpoint share one five-minute memo.
  */
 export async function GET(req: Request): Promise<Response> {
   const url = new URL(req.url);
