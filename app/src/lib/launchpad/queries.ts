@@ -20,7 +20,7 @@ import { collectNonDust } from "./feed-dust";
 import { PIPS_LEADER, PIPS_RUNNER, pipFromSwapRow, tapeOrNone, type Pip } from "./trending-live";
 import { launchKey } from "./list-state";
 import { classifyMcap, parseMcapMode, type McapFacts, type McapClassification, type McapMode } from "./mcap-policy";
-import { mcapPageQuery, type McapColumns } from "./mcap-query";
+import { mcapFilteredSource, mcapPageQuery, type McapColumns } from "./mcap-query";
 import { fdvQuote, quotePerToken, tickToTokensPerQuote, units } from "./math";
 import { UNPRICED_LATERAL_SQL, launchVolumeUsd, missingNow, tradeTimeUsd } from "./trade-time-usd";
 import type { RawCandle } from "./candles";
@@ -93,7 +93,7 @@ export type LaunchRow = {
   volume_usd: number | null;
   volume_1h_usd: number | null;
   volume_24h_usd: number | null;
-  /** Present on the market-cap list; the facts behind the optional browsing filter. */
+  /** Present on the sorts the valuation filter covers (MCAP_FILTER_SORTS); the facts behind the optional browsing filter. */
   mcap?: McapFacts & { classification: McapClassification };
 };
 
@@ -325,6 +325,10 @@ export type ListPage = { items: LaunchRow[]; hasMore: boolean };
  * then the last outside trade; tier 1 = younger than the grace window; tier 2 = quiet; tiers 1 and 2 by age.
  * Outside tier 0 a launcher keeps only its newest row, and that row carries how many of its siblings were folded
  * (`launcher_collapsed`). The tier travels with the row (`live_tier`) so the client never recomputes it.
+ *
+ * Live, market cap and gainers leave out extreme valuations with little outside trading (mcap-policy.ts) unless `mcap` is
+ * "all": otherwise two wallets and a few cents put a made-up price on top of each of them. A hidden launch does not count
+ * as its launcher's newest row either.
  */
 export async function listLaunchesPage(opts: ListOpts = {}): Promise<ListPage> {
   const db = maybeDb();
@@ -411,17 +415,19 @@ export async function listLaunchesPage(opts: ListOpts = {}): Promise<ListPage> {
   const volUsd = win === "all"
     ? db`(l.volume_usd + COALESCE(u.uq, 0) / power(10, ${qd}) * COALESCE(${usdPerUnit}, 0))`
     : db`(${volCol} / power(10, ${qd}) * COALESCE(${usdPerUnit}, 0))`;
-  if (sort === "mcap") {
-    const rows = await mcapPageQuery(db, { where, quoteDecimals: qd, quoteUsd: mcapUsdPerUnit, mode: parseMcapMode(opts.mcap), limit, offset, select: SELECT }) as unknown as (Raw & McapColumns)[];
+  const mode = parseMcapMode(opts.mcap);
+  if (sort === "mcap" || sort === "gainers") {
+    const rows = await mcapPageQuery(db, { sort, where, quoteDecimals: qd, quoteUsd: mcapUsdPerUnit, mode, limit, offset, select: SELECT }) as unknown as (Raw & McapColumns)[];
     const shaped = rows.map((r) => shape(r, ethUsd, prices));
     return { items: shaped.slice(0, limit), hasMore: shaped.length > limit };
   }
   const newest = db`l.block_time DESC, l.chain_id DESC, l.block_number DESC`;
   if (sort === "live") {
-    const rows = await db<Raw[]>`
-      WITH base AS (
+    const { ctes, source } = mcapFilteredSource(db, { where, quoteDecimals: qd, quoteUsd: mcapUsdPerUnit, mode, select: SELECT });
+    const rows = await db<(Raw & McapColumns)[]>`
+      WITH ${ctes}, base AS (
         SELECT x.*, CASE WHEN x.traders_24h_ex >= 1 THEN 0 WHEN x.block_time > now() - make_interval(hours => ${GRACE_HOURS}) THEN 1 ELSE 2 END AS live_tier
-          FROM (${db.unsafe(SELECT)} ${where}) x
+          FROM (${source}) x
       ), rest AS ( -- tiers 1 and 2 on purpose: the grace hour goes to a wallet's newest launch, not to every launch in a loop
         SELECT chain_id, token, row_number() OVER (PARTITION BY launcher ORDER BY block_time DESC, chain_id DESC, block_number DESC) AS rn,
                (count(*) OVER (PARTITION BY launcher) - 1)::int AS launcher_collapsed
@@ -438,11 +444,9 @@ export async function listLaunchesPage(opts: ListOpts = {}): Promise<ListPage> {
   const order =
     sort === "volume"
       ? db`ORDER BY ${volUsd} DESC, ${newest}`
-      : sort === "gainers"
-          ? db`ORDER BY (l.start_tick - COALESCE(l.tick, l.start_tick)) DESC, ${newest}`
-          : sort === "holders"
-            ? db`ORDER BY l.holders DESC, ${newest}`
-            : db`ORDER BY ${newest}`;
+      : sort === "holders"
+        ? db`ORDER BY l.holders DESC, ${newest}`
+        : db`ORDER BY ${newest}`;
   const rows = await db<Raw[]>`${db.unsafe(SELECT)} ${where} ${order} LIMIT ${limit + 1} OFFSET ${offset}`;
   const shaped = rows.map((r) => shape(r, ethUsd, prices));
   return { items: shaped.slice(0, limit), hasMore: shaped.length > limit };
@@ -828,7 +832,8 @@ export type TrendingSnap = { window: "1h" | "24h"; items: LaunchRow[]; tape?: Re
 export const TRENDING_CANDIDATES = 40;
 
 /**
- * "Hot right now" from rows already fetched: the first page of the live sort (all chains, no filter) is the candidate set.
+ * "Hot right now" from rows already fetched: the first page of the live sort (all chains, no filter, extreme valuations hidden) is
+ * the candidate set.
  * Unlisted pairs stay in the lists (with their badge) but are never promoted here.
  */
 export function trendingFrom(rows: LaunchRow[]): TrendingSnap {
@@ -837,7 +842,7 @@ export function trendingFrom(rows: LaunchRow[]): TrendingSnap {
 
 /** True when a list request's first page doubles as the trending candidate set, so callers can skip `getTrending`. */
 export function isTrendingSource(opts: ListOpts): boolean {
-  return opts.sort === "live" && !opts.chain && !opts.filter && (opts.window ?? "all") === "all" && !opts.offset && (opts.limit ?? 0) >= TRENDING_CANDIDATES;
+  return opts.sort === "live" && parseMcapMode(opts.mcap) === "filtered" && !opts.chain && !opts.filter && (opts.window ?? "all") === "all" && !opts.offset && (opts.limit ?? 0) >= TRENDING_CANDIDATES;
 }
 
 /**

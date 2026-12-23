@@ -21,7 +21,7 @@ import { CHAIN_SHORT, type ChainKey } from "@/lib/chainPublic";
 import { VISIBLE_CHAINS } from "@/lib/launchpad/config";
 import { FILTERS, filterOnChain, isAddressQuery, matchesFilter, matchesQuery, normalizeQuery, rankHit, type LaunchFilter } from "@/lib/launchpad/search";
 import { launchKey, matchesListSelection, mergeLaunches, refreshInPlace } from "@/lib/launchpad/list-state";
-import { MCAP_FILTER_DESCRIPTION, type McapMode } from "@/lib/launchpad/mcap-policy";
+import { MCAP_FILTER_DESCRIPTION, sortUsesMcapFilter, type McapMode } from "@/lib/launchpad/mcap-policy";
 import { liveChip, liveChipParts, liveTier } from "@/lib/launchpad/ranking";
 import { PAGE_SIZE } from "@/lib/launchpad/paging";
 import { Spinner } from "@/components/Skeleton";
@@ -286,7 +286,7 @@ export default function LaunchList({ initial, initialHasMore = false, initialSor
               <h2 id="launches-heading" className={`font-semibold tracking-tight text-ink ${bare ? "text-xl" : "text-base"}`}>Launches</h2>
               <span className="rounded-md border border-line px-1.5 py-0.5 font-mono text-[11px] text-muted tnum" title="Total launches across all chains">{live.totals.launches}</span>
             </div>
-            <p className="mt-1 text-xs text-muted">{view === "watchlist" ? "The tokens you starred, and what changed since you last looked." : nq ? "Search covers all launches." : sort === "mcap" && mcap === "filtered" ? "Extreme starting valuations with limited outside trading are hidden." : sort === "live" ? "Tokens with buyers first. Every launch stays in New." : "Every token. Open from the start."}</p>
+            <p className="mt-1 text-xs text-muted">{view === "watchlist" ? "The tokens you starred, and what changed since you last looked." : nq ? "Search covers all launches." : sort !== "live" && sortUsesMcapFilter(sort) && mcap === "filtered" ? "Extreme valuations with limited outside trading, and launches that started below $1, are hidden." : sort === "live" ? "Tokens with buyers first. Every launch stays in New." : "Every token. Open from the start."}</p>
           </div>
           <div className={`relative w-full sm:w-64 ${view === "watchlist" ? "hidden" : ""}`}>
             <label htmlFor="launch-search" className="sr-only">Search launches</label>
@@ -306,7 +306,7 @@ export default function LaunchList({ initial, initialHasMore = false, initialSor
         </div>
       </div>
       <div className={`space-y-3 border-t border-line py-3 ${pad}`}>
-        {sort === "mcap" && view === "market" && !nq ? <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        {sortUsesMcapFilter(sort) && view === "market" && !nq ? <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <label className="flex min-h-10 cursor-pointer items-center gap-2 text-xs text-body">
             <input type="checkbox" checked={mcap === "all"} onChange={(e) => pick(sort, window_, chain, filter, view, e.target.checked ? "all" : "filtered")} className="size-4 accent-brand" aria-describedby="mcap-filter-description" />
             Include all valuations

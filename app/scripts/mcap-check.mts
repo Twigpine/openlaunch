@@ -18,7 +18,7 @@ globalThis.fetch = async (input) => {
   if (u.includes("/rhj/prices/")) return Response.json({ quotes: [{ tokenSymbol: "TEST", bid: "200", ask: "200" }] });
   throw new Error(`Unexpected fetch in market-cap test: ${u}`);
 };
-const [{ db }, { publicClient }, { listLaunchesPage, getLaunch }, { startTickForFdv }, { classifyMcap, MCAP_POLICY_VERSION }, { clearMemo }, { mcapPageQuery }, { coreQuotes, quotesWithKey }, { PAIR_TWAP_WINDOW_S }] = await Promise.all([
+const [{ db }, { publicClient }, { listLaunchesPage, getLaunch, getTrending }, { startTickForFdv }, { classifyMcap, MCAP_POLICY_VERSION }, { clearMemo }, { mcapPageQuery }, { coreQuotes, quotesWithKey }, { PAIR_TWAP_WINDOW_S }] = await Promise.all([
   import("../src/lib/db"), import("../src/lib/chain"), import("../src/lib/launchpad/queries"), import("../src/lib/launchpad/math"), import("../src/lib/launchpad/mcap-policy"), import("../src/lib/launchpad/memo"), import("../src/lib/launchpad/mcap-query"), import("../src/lib/launchpad/config"), import("../src/lib/launchpad/pairs"),
 ]);
 // One six-decimal community pair has a deterministic $2 spot and oracle history; every other RPC read is refused.
@@ -45,12 +45,12 @@ async function launch(name: string, args: { chain?: number; quote?: string; deci
   launches.set(name, row);
 }
 /** Record a USD-sized swap in the launch's raw quote units and update its indexed lifetime volume. */
-async function swap(name: string, dollars: number, who: string | null, block = 104) {
+async function swap(name: string, dollars: number, who: string | null, block = 104, time = "2026-02-01T00:00:00Z") {
   const row = launches.get(name)!;
   const amount = BigInt(Math.round(dollars / row.quoteUsd * 10 ** row.decimals));
   const id = ++seq;
   await sql`INSERT INTO bb_launch_swaps (chain_id,tx_hash,log_index,token,pool_id,trader,amount0,amount1,sqrt_price_x96,tick,is_buy,block_number,block_time)
-    SELECT chain_id,${`0x${(10000+id).toString(16).padStart(64,"0")}`},0,token,pool_id,${who},${(-amount).toString()},1,COALESCE(sqrt_price_x96,1),COALESCE(tick,start_tick),true,${block},'2026-02-01T00:00:00Z' FROM bb_launches WHERE chain_id=${row.chain} AND token=${row.token}`;
+    SELECT chain_id,${`0x${(10000+id).toString(16).padStart(64,"0")}`},0,token,pool_id,${who},${(-amount).toString()},1,COALESCE(sqrt_price_x96,1),COALESCE(tick,start_tick),true,${block},${time} FROM bb_launches WHERE chain_id=${row.chain} AND token=${row.token}`;
   await sql`UPDATE bb_launches SET volume_quote=volume_quote+${amount.toString()}::numeric,buys=buys+1 WHERE chain_id=${row.chain} AND token=${row.token}`;
 }
 /** Fetch the real read model using deterministic market-cap defaults, with overrides for individual checks. */
@@ -64,11 +64,18 @@ try {
   const schema = await readFile(new URL("../db/schema.sql", import.meta.url), "utf8");
   await sql.begin((tx) => tx.unsafe(schema));
   assert.equal((await sql`SELECT count(*) AS n FROM bb_launches`)[0].n, 0n, "use an empty test database");
-  assert.throws(() => mcapPageQuery(sql, { where: sql``, quoteDecimals: sql`6`, quoteUsd: sql`1`, mode: "filtered", limit: 40, offset: 0, select: "SELECT * FROM bb_launches l" }), /unexpected SELECT prefix/, "a changed hydration SELECT must not silently drop market-cap facts");
+  assert.throws(() => mcapPageQuery(sql, { sort: "mcap", where: sql``, quoteDecimals: sql`6`, quoteUsd: sql`1`, mode: "filtered", limit: 40, offset: 0, select: "SELECT * FROM bb_launches l" }), /unexpected SELECT prefix/, "a changed hydration SELECT must not silently drop market-cap facts");
   await launch("ArcMOON", { start: 1e35 }); await swap("ArcMOON", 0.02, creator);
   await launch("DOTTIE", { chain: 4663, quote: wallet(0), decimals: 18, quoteUsd: 2500, start: 5000, current: 25_700 });
   await launch("Small zero-volume", { start: 5000 });
   await launch("Grew from small", { start: 25_000, current: 50_000_000 });
+  await launch("Grew, unsupported", { start: 25_000, current: 50_000_000 });
+  for (const id of [1,2,3]) await swap("Grew from small", 20_000, wallet(id));
+  // the 2026-12-23 shape: opens at next to nothing, two outside wallets carry it to an absurd price with cents
+  await launch("Spiked from dust", { chain: 4663, quote: wallet(0), decimals: 18, quoteUsd: 2500, start: 1e-20, current: 1e18 });
+  // under the $10M line, really traded, but its multiple is of nothing; a dollar start is kept
+  await launch("Dust start, small cap", { start: 0.5, current: 240_000 }); for (const id of [1,2,3]) await swap("Dust start, small cap", 5_000, wallet(id));
+  await launch("Started above a dollar", { start: 1.5, current: 9 });
   await launch("Fell to small", { start: 50_000_000, current: 25_000 });
   for (const name of ["Supported", "Cumulative wallet", "Creator only", "Snipers", "Two wallets", "Dust third", "Unknown trader"]) await launch(name, { start: 20_000_000 });
   for (const id of [1,2,3]) {
@@ -104,9 +111,9 @@ try {
 
   const all = await page({ mcap: "all" });
   const filtered = await page();
-  const hidden = ["ArcMOON", "Creator only", "Snipers", "Two wallets", "Dust third", "Unknown trader"];
+  const hidden = ["Dust start, small cap", "Spiked from dust", "Grew, unsupported", "ArcMOON", "Creator only", "Snipers", "Two wallets", "Dust third", "Unknown trader"];
   assert.deepEqual(names(filtered), names(all).filter((name) => !hidden.includes(name)));
-  for (const name of ["DOTTIE", "Small zero-volume", "Supported", "Grew from small", "Fell to small"]) assert.ok(names(filtered).includes(name), name);
+  for (const name of ["DOTTIE", "Small zero-volume", "Supported", "Grew from small", "Fell to small", "Started above a dollar"]) assert.ok(names(filtered).includes(name), name);
   assert.equal(all.items.find((r) => r.name === "Supported")!.traders_24h_ex, 0, "quiet lifetime history still qualifies");
   for (const row of all.items) assert.equal(row.mcap!.classification, classifyMcap(row.mcap!), "SQL and policy agree");
   assert.equal(all.items.find((r) => r.name === "Dust third")!.mcap!.outsideTraders, 2);
@@ -144,6 +151,30 @@ try {
   assert.equal(normal.items.find((r)=>r.name==="DOTTIE")!.quote_usd,2500);
   assert.equal(doubled.items.find((r)=>r.name==="DOTTIE")!.quote_usd,5000);
   assert.equal(missing.items.find((r)=>r.name==="DOTTIE")!.fdv_usd,null, "no ETH=$1 fallback");
+
+  // Live, Gainers and Trending: recent outside dust puts the spike on top of each unless the filter hides it
+  const recent = new Date(Date.now() - 60_000).toISOString();
+  for (const id of [1, 2]) for (let n = 0; n < 2; n++) await swap("Spiked from dust", 0.07, wallet(id), 104, recent);
+  await swap("DOTTIE", 50, wallet(1), 104, recent);
+  // the wallet's newest launch is a spike with no outside trades: hidden, it must not take the wallet's one quiet row with it
+  await launch("Newest spike", { start: 1e-12, current: 1e15, time: new Date(Date.now() - 7_200_000).toISOString() });
+  const [liveAll, liveFiltered, gainAll, gainFiltered] = await Promise.all([page({ sort: "live", mcap: "all" }), page({ sort: "live" }), page({ sort: "gainers", mcap: "all" }), page({ sort: "gainers" })]);
+  assert.deepEqual(names(liveAll), ["Spiked from dust", "DOTTIE", "Newest spike"], "unfiltered Live keeps its old order");
+  assert.equal(liveAll.items[0].mcap!.classification, "dust-start");
+  assert.deepEqual(names(liveFiltered).slice(0, 1), ["DOTTIE"]);
+  assert.equal(liveFiltered.items.length, 2, "the wallet still gets one quiet row");
+  assert.equal(liveFiltered.items[1].live_tier, "quiet");
+  assert.ok(liveFiltered.items[1].launcher_collapsed! > 0);
+  assert.ok(!["Newest spike", ...hidden].includes(liveFiltered.items[1].name));
+  assert.equal(names(gainAll)[0], "Spiked from dust");
+  assert.deepEqual(names(gainFiltered), names(gainAll).filter((name) => !["Newest spike", ...hidden].includes(name)), "Gainers drops the outliers and keeps its order");
+  for (const row of [...liveAll.items, ...gainAll.items]) assert.equal(row.mcap!.classification, classifyMcap(row.mcap!), "SQL and policy agree on every filtered sort");
+  assert.ok(!(await getTrending(2500)).items.some((r) => r.name === "Spiked from dust"), "Trending never shows it");
+  const pagedGain = [];
+  for (let offset = 0; offset < gainFiltered.items.length; offset += 5) pagedGain.push(...names(await page({ sort: "gainers", limit: 5, offset })));
+  assert.deepEqual(pagedGain, names(gainFiltered), "Gainers pages without gaps or duplicates");
+  for (const sort of ["new", "volume", "holders"] as const) assert.ok(names(await page({ sort })).includes("Spiked from dust"), `${sort} keeps every launch`);
+  await sql`DELETE FROM bb_launches WHERE name = 'Newest spike'`;
 
   const { GET } = await import("../src/app/api/launch/list/route");
   const launcherResponse = await GET(new Request(`http://localhost/api/launch/list?sort=mcap&launcher=${wallet(999_999)}`));
