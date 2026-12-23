@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.2.0](https://github.com/Twigpine/openlaunch/compare/v1.1.2...v1.2.0) (2026-12-23)
+
+
+### Features
+
+* **mcp:** add a read-only MCP server for agents ([#152](https://github.com/Twigpine/openlaunch/issues/152)) ([0307896](https://github.com/Twigpine/openlaunch/commit/030789624a65b4c841a845cded21c5cfae9b6e43))
+* **stats:** add public protocol stats page, JSON API and CSV ([#151](https://github.com/Twigpine/openlaunch/issues/151)) ([dbb5441](https://github.com/Twigpine/openlaunch/commit/dbb5441f5335176a5fa30e54fe69443dd23cdd06))
+
+
+### Bug fixes
+
+* **mcap:** keep made-up valuations out of Live, Gainers and Trending ([#173](https://github.com/Twigpine/openlaunch/issues/173)) ([2476b89](https://github.com/Twigpine/openlaunch/commit/2476b89654d0a0914bb2f427ce3ec09178807ef0))
+
 ## [1.1.2](https://github.com/Twigpine/openlaunch/compare/v1.1.1...v1.1.2) (2026-12-22)
 
 
