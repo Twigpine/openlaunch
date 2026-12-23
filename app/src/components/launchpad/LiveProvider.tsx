@@ -6,6 +6,8 @@ import type { ChainKey } from "@/lib/chainPublic";
 import type { LaunchFilter } from "@/lib/launchpad/search";
 import type { PostRow } from "@/lib/launchpad/postsServer";
 import type { McapMode } from "@/lib/launchpad/mcap-policy";
+import { createLivePoll } from "@/lib/launchpad/live-poll";
+import { LIVE_POLL_MS } from "@/lib/launchpad/live-timing";
 import { matchesListSelection } from "@/lib/launchpad/list-state";
 import type { BoostLane } from "@/lib/launchpad/boostServer";
 
@@ -48,21 +50,17 @@ type Ctx = {
   wantBoost: () => () => void;
 };
 const LiveCtx = createContext<Ctx | null>(null);
-const POLL_MS = 5_000;
 
 /** Share visibility-aware polling across the page and discard launch lists for selections that changed in flight. */
 export default function LiveProvider({ initial, children }: { initial: Omit<Live, "launches" | "sort" | "window" | "chain"> & Partial<Pick<Live, "launches" | "sort" | "window" | "chain">>; children: React.ReactNode }) {
   const [live, setLive] = useState<Live>({ launches: null, sort: null, window: "all", chain: null, ...initial });
   const params = useRef<ListParams | null>(initial.sort ? { sort: initial.sort, window: initial.window ?? "all", chain: initial.chain ?? null, filter: initial.filter ?? null, mcap: initial.mcap ?? "filtered", limit: initial.limit ?? 40 } : null);
-  const inflight = useRef(false);
   const listeners = useRef(new Set<Listener>());
   const boostWanted = useRef(0);
   const last = useRef<Live>(live);
 
-  /** Poll once when visible, merge available totals, and publish only the currently requested list. */
-  const tick = useCallback(async () => {
-    if (inflight.current || document.visibilityState !== "visible") return;
-    inflight.current = true;
+  /** Read once, merge available totals, and publish only the currently requested list. */
+  const read = useCallback(async () => {
     try {
       const p = params.current;
       const parts = p ? [`sort=${p.sort}`, `window=${p.window}`, `limit=${p.limit}`, `mcap=${p.mcap}`, ...(p.chain ? [`chain=${p.chain}`] : []), ...(p.filter ? [`filter=${p.filter}`] : [])] : [];
@@ -84,14 +82,18 @@ export default function LiveProvider({ initial, children }: { initial: Omit<Live
       listeners.current.forEach((fn) => fn(merged));
     } catch {
       /* offline; keep last */
-    } finally {
-      inflight.current = false;
     }
   }, []);
+  /** One poll at a time, only while visible; `tick(true)` is one asked for, which is never dropped (live-poll.ts). */
+  const poll = useRef<ReturnType<typeof createLivePoll> | null>(null);
+  const tick = useCallback((asked = false) => {
+    poll.current ??= createLivePoll(read, () => document.visibilityState === "visible");
+    return poll.current(asked);
+  }, [read]);
 
   useEffect(() => {
-    const t = setInterval(() => void tick(), POLL_MS);
-    const onVis = () => void tick();
+    const t = setInterval(() => void tick(), LIVE_POLL_MS);
+    const onVis = () => void tick(true); // asked for: a refresh dropped while hidden must not be lost to a poll still running
     document.addEventListener("visibilitychange", onVis);
     return () => {
       clearInterval(t);
@@ -103,7 +105,7 @@ export default function LiveProvider({ initial, children }: { initial: Omit<Live
     (p: ListParams | null) => {
       const changed = JSON.stringify(p) !== JSON.stringify(params.current);
       params.current = p;
-      if (changed && p) void tick();
+      if (changed && p) void tick(true);
     },
     [tick],
   );
@@ -122,7 +124,7 @@ export default function LiveProvider({ initial, children }: { initial: Omit<Live
     };
   }, []);
 
-  const value = useMemo(() => ({ live, setListParams, refresh: () => void tick(), subscribe, wantBoost }), [live, setListParams, tick, subscribe, wantBoost]);
+  const value = useMemo(() => ({ live, setListParams, refresh: () => void tick(true), subscribe, wantBoost }), [live, setListParams, tick, subscribe, wantBoost]);
   return <LiveCtx.Provider value={value}>{children}</LiveCtx.Provider>;
 }
 

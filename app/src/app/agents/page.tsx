@@ -128,7 +128,7 @@ export default function AgentsPage() {
             <p className={styles.exampleNote}>Tokenized stocks are third-party securities offered under Regulation S, not to US persons. The site recognizes them from issuer registries, not on-chain names.</p>
             <div className={styles.metadata}>
               <div className={styles.subheading}><span className={styles.method}>POST</span><h3>Sync your transaction</h3></div>
-              <p className={styles.prose}>After a transaction you sent, request immediate indexing with this endpoint. Background polling normally runs about every <code>15s</code>; receipt availability and RPC errors can delay indexing.</p>
+              <p className={styles.prose}>After a transaction you sent, request immediate indexing with this endpoint. Background polling runs about every <code>60s</code> on an active chain and every 3 to 5 minutes on a quiet one; receipt availability and RPC errors can delay indexing.</p>
               <AgentsCodeBlock title="Transaction sync endpoint" language="HTTP reference" code={`POST ${SITE_URL}/api/launch/sync?chain=base|robinhood|arc|elysium&tx=0x…`} />
             </div>
           </section>
