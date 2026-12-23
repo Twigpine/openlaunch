@@ -505,7 +505,7 @@ export async function getSwaps(chain: ChainKey, token: string, quoteDecimals: nu
 /** Home tape: launches + trades across chains, newest first. */
 export type FeedItem =
   | { kind: "launch"; chain: ChainKey; at: string; tx_hash: string; token: string; name: string; symbol: string; launcher: string; lp_fee: number; quote_key: Quote["key"]; quote_symbol: string; quote_logo: string | null; image_url: string | null; image_reused?: true }
-  | { kind: "swap"; chain: ChainKey; at: string; tx_hash: string; log_index: number; token: string; name: string; symbol: string; trader: string | null; is_buy: boolean; is_dev: boolean; quote_wei: string; quote_key: Quote["key"]; quote_symbol: string; quote_logo: string | null; quote_decimals: number; usd: number | null; image_url: string | null };
+  | { kind: "swap"; chain: ChainKey; at: string; tx_hash: string; log_index: number; token: string; name: string; symbol: string; trader: string | null; is_buy: boolean; is_dev: boolean; quote_wei: string; quote_key: Quote["key"]; quote_symbol: string; quote_logo: string | null; quote_decimals: number; usd: number | null; image_url: string | null; /** False while an unlisted quote's decimals are the 18 placeholder. */ quote_decimals_known?: boolean };
 
 export type FeedSwap = Extract<FeedItem, { kind: "swap" }>;
 
@@ -541,7 +541,7 @@ export async function getLaunchFeed(limit = 24, ethUsd: number | null = null): P
     const chain = chainKeyOf(r.chain_id) ?? DEFAULT_CHAIN;
     const q = quoteInfo(chain, r.quote);
     const qu = quoteUsd(q, ethUsd);
-    return { kind: "swap", chain, at: r.at, tx_hash: r.tx_hash, log_index: r.log_index, token: r.token, name: r.name, symbol: r.symbol, trader: r.trader, is_buy: r.is_buy, is_dev: Boolean(r.is_dev), quote_wei: r.quote_wei, quote_key: q.key, quote_symbol: q.symbol, quote_logo: pairLogo(q), quote_decimals: q.decimals, usd: qu === null ? null : units(r.quote_wei, q.decimals) * qu, image_url: image(r.image_url) };
+    return { kind: "swap", chain, at: r.at, tx_hash: r.tx_hash, log_index: r.log_index, token: r.token, name: r.name, symbol: r.symbol, trader: r.trader, is_buy: r.is_buy, is_dev: Boolean(r.is_dev), quote_wei: r.quote_wei, quote_key: q.key, quote_symbol: q.symbol, quote_logo: pairLogo(q), quote_decimals: q.decimals, usd: qu === null ? null : units(r.quote_wei, q.decimals) * qu, image_url: image(r.image_url), quote_decimals_known: q.decimalsKnown !== false };
   };
   const [launches, swaps] = await Promise.all([
     db<{ chain_id: number; at: string; tx_hash: string; token: string; name: string; symbol: string; quote: string; launcher: string | null; lp_fee: number | null; image_url: string | null }[]>`
