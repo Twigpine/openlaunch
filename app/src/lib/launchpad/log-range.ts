@@ -38,6 +38,21 @@ export async function fetchLogsSplit<T>(fetch: (from: bigint, to: bigint) => Pro
 }
 
 /**
+ * One fetch that joins several queries, for fetchLogsSplit. Joining can push a single block over the node's result cap
+ * when each query alone fits, and a single block cannot be halved, so that block is read with the separate queries.
+ */
+export function joinedFetch<T>(joined: (from: bigint, to: bigint) => Promise<T[]>, apart: ((from: bigint, to: bigint) => Promise<T[]>)[]): (from: bigint, to: bigint) => Promise<T[]> {
+  return async (from, to) => {
+    try {
+      return await joined(from, to);
+    } catch (err) {
+      if (from !== to || !isRangeTooLarge(err)) throw err;
+      return (await Promise.all(apart.map((fetch) => fetch(from, to)))).flat();
+    }
+  };
+}
+
+/**
  * Selector caps. A node may cap how many address and topic selectors one eth_getLogs filter carries: Robinhood Chain
  * (Arbitrum Nitro) refuses more than 1000 with "1011 address and topic selectors specified in query, but only 1000 are
  * allowed" / "exceed max topics". A list of every launched token or pool id outgrows that as a chain grows, and a refused

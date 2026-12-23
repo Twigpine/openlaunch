@@ -12,6 +12,9 @@ type NonceRow = {
 };
 
 type MockState = {
+  // Optional route-test dependencies; the defaults below keep existing edit tests unchanged.
+  query?: (sql: string, values: unknown[]) => Promise<unknown[]>;
+  publicClient?: object;
   nonceRows: Record<string, NonceRow>;
   launcherRows: Record<string, { launcher: string; name: string; symbol: string }>;
   metaInserted: boolean;
@@ -24,6 +27,11 @@ type MockState = {
   transportOutage: boolean;
   // When set, maybeDb() reports an unconfigured database, so readers take their unavailable/failure path.
   dbUnavailable: boolean;
+  // Simulated configured-database outages for the presence and reported-queue reads.
+  presenceShouldThrow: boolean;
+  reportedShouldThrow: boolean;
+  // Let requireAdmin see an authenticated session without going through the sign-in flow.
+  adminSessionValid: boolean;
   // What getLaunchTotals' one aggregation over bb_launches returns: a row per (chain, quote).
   launchTotalsRows: { chain_id: number; quote: string; launches: bigint; trades: bigint; volume: string; burned: string; creators: string; volume_usd?: number; collected_usd?: number; burned_usd?: number; volume_unpriced?: string; collected_unpriced?: string; burned_unpriced?: string }[];
   // What /api/stats' top-launches read returns (both the windowed and all-time queries).
@@ -48,6 +56,9 @@ export function resetMock() {
     verifyResult: true,
     transportOutage: false,
     dbUnavailable: false,
+    presenceShouldThrow: false,
+    reportedShouldThrow: false,
+    adminSessionValid: false,
     launchTotalsRows: [],
     statsTopRows: [],
     b20Supply: null,
@@ -79,6 +90,21 @@ function restore(m: MockState, snap: { nonceRows: Record<string, NonceRow>; meta
 function fakeDb(strings: TemplateStringsArray, ...values: unknown[]): Promise<any[]> {
   const sql = strings.join("?");
   const m = getMock();
+
+  if (m.query) return m.query(sql, values);
+
+  // An authenticated admin session for the reported-queue route tests; opt-in so the sign-in tests still see no row.
+  if (m.adminSessionValid && sql.includes("FROM bb_admin_sessions") && sql.includes("token_hash")) {
+    const wallet = (process.env.ADMIN_WALLETS ?? "").split(",")[0]?.trim().toLowerCase() ?? "0x" + "a".repeat(40);
+    return Promise.resolve([{ id: "1", wallet, expires_at: new Date(Date.now() + 3_600_000) }] as any[]);
+  }
+  // Configured-DB outages throw from the tagged template, as postgres.js does, rather than returning an empty array.
+  if (m.presenceShouldThrow && (sql.includes("bb_site_counters") || sql.includes("bb_presence"))) {
+    throw new Error("mock presence DB outage");
+  }
+  if (m.reportedShouldThrow && sql.includes("p.reports > 0")) {
+    throw new Error("mock reported DB outage");
+  }
 
   // UPDATE bb_edit_nonces SET used_at = now() ... RETURNING nonce
   // Checks all predicates from applySignedEdit: nonce, chain_id, token,
@@ -156,6 +182,10 @@ function fakeDb(strings: TemplateStringsArray, ...values: unknown[]): Promise<an
   }
 };
 
+// postgres.js helpers the indexer uses inside its queries; the value is passed through as it is
+(fakeDb as any).json = (value: unknown) => value;
+(fakeDb as any).unsafe = (text: string) => text;
+
 export function maybeDb(): any | null {
   return getMock().dbUnavailable ? null : (fakeDb as any);
 }
@@ -168,4 +198,5 @@ export function db(): any {
   return fakeDb as any;
 }
 
+export { uniqueViolation, errMessage } from "./pg.ts";
 export type { Db };

@@ -13,7 +13,7 @@ import { CHAIN_KEYS, CHAIN_LABELS, CHAINS, EXPLORERS, explorerAddress, type Chai
 import { BRAND } from "@/lib/brand";
 import { CHAIN_LANDING, chainLandingPath } from "@/lib/chainLanding";
 import { STOCK_SOURCE, hasChainPage, launchpad } from "@/lib/launchpad/config";
-import { getLaunchTotalsForRequest, listLaunchesPage } from "@/lib/launchpad/queries";
+import { liveList, liveTotals } from "@/lib/launchpad/liveCache";
 import { PAGE_SIZE } from "@/lib/launchpad/paging";
 import { ethUsd } from "@/lib/launchpad/ethPrice";
 import { dbConfigured } from "@/lib/db";
@@ -37,8 +37,8 @@ export default async function ChainLanding({ chain }: { chain: ChainKey }) {
   const lp = launchpad(chain);
   const usd = await ethUsd();
   const [page, totals, boost] = await Promise.all([
-    listLaunchesPage({ sort: "live", window: "all", chain, filter: null, limit: PAGE_SIZE, ethUsd: usd }),
-    getLaunchTotalsForRequest(usd), // the root layout already ran it this request: shared, not repeated
+    liveList({ sort: "live", window: "all", chain, filter: null, limit: PAGE_SIZE, ethUsd: usd }),
+    liveTotals(usd), // the root layout reads the same entry: shared, not repeated
     chain === BOOST_CHAIN ? boostLaneOrNull(usd) : null, // boosts exist on Base only
   ]);
   const launches = totals.by_chain[chain].launches;

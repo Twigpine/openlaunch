@@ -91,7 +91,7 @@ test("holdOnPoll: a mouse over the board holds for as long as it stays", () => {
   assert.equal(holdOnPoll({ pointer: false, focus: false, focusPolls: 0 }).held, false, "nobody there: re-sort");
 });
 
-test("holdOnPoll: keyboard focus holds three polls, then lets go", () => {
+test("holdOnPoll: keyboard focus holds one 15 s poll, then lets go", () => {
   let hold: BoardHold = { pointer: false, focus: true, focusPolls: 0 };
   const held: boolean[] = [];
   for (let poll = 1; poll <= FOCUS_HOLD_POLLS + 2; poll++) {
@@ -99,7 +99,7 @@ test("holdOnPoll: keyboard focus holds three polls, then lets go", () => {
     held.push(next.held);
     hold = next;
   }
-  assert.deepEqual(held, [true, true, true, false, false]);
+  assert.deepEqual(held, [true, false, false]);
   assert.deepEqual(hold, { pointer: false, focus: false, focusPolls: 0, held: false }, "the released focus stays released until a new focus event");
 });
 

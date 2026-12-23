@@ -11,6 +11,7 @@ import type { PostRow } from "@/lib/launchpad/postsServer";
 import { CHAINS, shortAddr } from "@/lib/chainPublic";
 import { nowMs } from "@/lib/launchpad/time";
 import { friendlyError } from "@/lib/errors";
+import { readReportedQueue } from "@/lib/launchpad/adminQueue";
 import { nonce } from "@/lib/nonce";
 
 /** Moderation queue: reported posts, hide/unhide with an admin-wallet signature. */
@@ -21,15 +22,9 @@ export default function AdminQueue() {
   const [err, setErr] = useState<string | null>(null);
   const load = useCallback(async () => {
     if (!address) return;
-    const res = await fetch("/api/posts/reported", { cache: "no-store" });
-    const d = (await res.json()) as { posts?: PostRow[]; error?: string };
-    if (!res.ok) {
-      setErr(d.error ?? "not allowed");
-      setPosts(null);
-      return;
-    }
-    setErr(null);
-    setPosts(d.posts ?? []);
+    const result = await readReportedQueue(fetch);
+    setErr(result.error);
+    setPosts(result.posts);
   }, [address]);
   useEffect(() => {
     const id = setTimeout(() => void load(), 0);
