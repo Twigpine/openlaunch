@@ -13,15 +13,22 @@ const serve = (failAt = Infinity) => async (url: string) => {
 };
 
 test("a wallet's every launch is offered, not only the newest page", async () => {
-  assert.deepEqual(await allLaunches("0xa", serve()), all);
+  assert.deepEqual(await allLaunches("0xa", serve()), { launches: all, complete: true });
 });
 
 test("a failed page keeps what came before; a repeated token is kept once", async () => {
-  assert.equal((await allLaunches("0xa", serve(200))).length, 200);
+  const part = await allLaunches("0xa", serve(200));
+  assert.deepEqual([part.launches.length, part.complete], [200, false]);
   let calls = 0;
   const same = async () => Response.json({ launches: [row(1)], has_more: ++calls < 3 });
-  assert.deepEqual(await allLaunches("0xa", same), [row(1)]);
+  assert.deepEqual(await allLaunches("0xa", same), { launches: [row(1)], complete: true });
   assert.equal(calls, 3);
+});
+
+test("a list that failed to load is told apart from a wallet with no launches", async () => {
+  assert.deepEqual(await allLaunches("0xa", async () => Response.json({ launches: [], has_more: false })), { launches: [], complete: true });
+  assert.deepEqual(await allLaunches("0xa", serve(0)), { launches: [], complete: false });
+  assert.deepEqual(await allLaunches("0xa", async () => { throw new TypeError("offline"); }), { launches: [], complete: false });
 });
 
 test("a wallet's launches have one fixed order, so no page skips one tied inside a block", () => {

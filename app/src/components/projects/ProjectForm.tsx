@@ -65,7 +65,8 @@ function WalletProjects({ open }: { open: boolean }) {
   const [f, setF] = useState<Draft>(EMPTY_DRAFT);
   const [editing, setEditing] = useState<string | null>(null);
   const [mine, setMine] = useState<{ wallet: string; projects: ProjectPrivate[] } | null>(null);
-  const [launches, setLaunches] = useState<{ wallet: string; rows: Launch[] } | null>(null);
+  const [launches, setLaunches] = useState<{ wallet: string; rows: Launch[]; complete: boolean } | null>(null);
+  const [launchTry, setLaunchTry] = useState(0);
   const [removing, setRemoving] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -77,11 +78,11 @@ function WalletProjects({ open }: { open: boolean }) {
   useEffect(() => {
     if (!address) return;
     let gone = false;
-    void allLaunches(address).then((rows) => (gone ? undefined : setLaunches({ wallet: address, rows })));
+    void allLaunches(address).then((r) => (gone ? undefined : setLaunches({ wallet: address, rows: r.launches, complete: r.complete })));
     return () => {
       gone = true;
     };
-  }, [address]);
+  }, [address, launchTry]);
 
   // another wallet's private list never stays on screen after a switch
   const listed = mine && mine.wallet === address ? mine.projects : null;
@@ -220,6 +221,9 @@ function WalletProjects({ open }: { open: boolean }) {
                 {tokens.map((t) => <option key={`${t.chain}:${t.token}`} value={`${t.chain}:${t.token}`}>{t.name} ({t.symbol}){isChainKey(t.chain) ? ` on ${CHAIN_LABELS[t.chain]}` : ""}</option>)}
               </select>
               <p className={helper}>Only tokens this wallet launched here.</p>
+              {launches && launches.wallet === address && !launches.complete ? (
+                <p role="status" className="mt-1 text-xs text-warm-ink">Your token list did not fully load. <button type="button" onClick={() => { setLaunches(null); setLaunchTry((n) => n + 1); }} className="font-semibold underline">Try again</button></p>
+              ) : null}
             </div>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
