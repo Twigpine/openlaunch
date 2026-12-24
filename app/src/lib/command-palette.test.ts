@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { EARN_PAGE, PALETTE_PAGES, buildPaletteGroups, isSearchableQuery, isTypingTarget, matchesQuery, paletteTokenFrom, type PaletteToken } from "./command-palette.ts";
+import { EARN_PAGE, PALETTE_PAGES, PROJECTS_PAGE, buildPaletteGroups, isSearchableQuery, isTypingTarget, matchesQuery, paletteTokenFrom, type PaletteToken } from "./command-palette.ts";
 
 test("the Earn entry is listed only while the feature is on, and lands on the /me card", () => {
   const off = buildPaletteGroups({ query: "", tokens: [], trending: [], theme: "dark" });
@@ -80,4 +80,10 @@ test("the slash shortcut types a slash inside fields and opens search everywhere
   assert.equal(isTypingTarget({ tagName: "BODY" }), false);
   assert.equal(isTypingTarget({ tagName: "BUTTON" }), false);
   assert.equal(isTypingTarget(null), false);
+});
+
+test("the Projects entry is listed only while the directory is open", () => {
+  const ids = (projects: boolean) => buildPaletteGroups({ query: "", tokens: [], trending: [], theme: "dark", projects }).flatMap((g) => g.items.map((i) => i.id));
+  assert.ok(!ids(false).includes(PROJECTS_PAGE.id));
+  assert.ok(ids(true).includes(PROJECTS_PAGE.id));
 });

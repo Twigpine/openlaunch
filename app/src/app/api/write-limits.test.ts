@@ -28,6 +28,7 @@ for (
     { file: "./launch/meta/route.ts", bucket: "meta:ip", mustPrecede: "readJson(req, 8_192)" },
     { file: "./presence/route.ts", bucket: "presence:ip", mustPrecede: "recordBeacon(" },
     { file: "./boost/seen/route.ts", bucket: "boost-seen:ip", mustPrecede: "readJson(" },
+    { file: "./projects/seen/route.ts", bucket: "project-seen:ip", mustPrecede: "readJson(" },
   ]
 ) {
   test(`${file} rate-limits by IP before doing work`, () => {
@@ -63,6 +64,12 @@ test("the Boosted lane beacon skips bots before the limiter, and caps its body",
   assert.match(src, /parseBoostSeen\(await readJson\(req, 512\)\)/);
 });
 
+test("the project beacon skips bots and other sites before the limiter, and caps its body", () => {
+  const src = source("./projects/seen/route.ts");
+  const order = ["looksLikeBot(req", "boostBeaconSameOrigin(req", "rateLimited(`project-seen:ip", "readJson(req, 512)", "recordProjectSeen("].map((s) => src.indexOf(s));
+  assert.ok(order[0] > 0 && order.every((at, i) => i === 0 || at > order[i - 1]), String(order));
+});
+
 test("no route trusts the client-controlled first x-forwarded-for entry", () => {
   for (const file of routeFiles(new URL(".", import.meta.url))) {
     const src = readFileSync(file, "utf8");
@@ -82,6 +89,9 @@ test("the JSON write routes cap the body before parsing it", () => {
     { file: "./posts/route.ts", cap: "SIGNED_BODY_MAX" },
     { file: "./posts/mod/route.ts", cap: "SIGNED_BODY_MAX" },
     { file: "./posts/report/route.ts", cap: "SIGNED_BODY_MAX" },
+    { file: "./projects/route.ts", cap: "16_384" },
+    { file: "./projects/mine/route.ts", cap: "SIGNED_BODY_MAX" },
+    { file: "./projects/review/route.ts", cap: "SIGNED_BODY_MAX" },
   ]) {
     const src = source(file);
     assert.doesNotMatch(src, /await req\.json\(\)/, `${file} must not buffer an unbounded JSON body`);

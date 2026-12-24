@@ -662,3 +662,52 @@ ALTER TABLE bb_seasons ADD COLUMN IF NOT EXISTS rules_version integer NOT NULL D
 -- when a machine last claimed the chain's scan; NULL = never. Apart from last_run_at, which a finished run writes, so a
 -- scan that never finishes still shows as an old last_run_at
 ALTER TABLE bb_launch_sync_cursor ADD COLUMN IF NOT EXISTS claimed_at timestamptz;
+
+-- ── project directory (2026-12-24, lib/projects) ────────────────────────────
+-- Projects their own builders list. A listing needs a wallet signature from a profile with a verified X account and is
+-- public only once an admin approves it. `proposed` holds a live project's changed name or links until an admin approves
+-- them, so the public page never shows an unreviewed link. `rev` goes up on every edit: an admin decides one exact rev.
+CREATE TABLE IF NOT EXISTS bb_projects (
+  id          bigserial PRIMARY KEY,
+  slug        text NOT NULL UNIQUE,                       -- set once from the first name, never changed
+  owner       text NOT NULL,                              -- the wallet that signed (lowercase)
+  name        text NOT NULL,
+  tagline     text NOT NULL,
+  description text NOT NULL,
+  category    text NOT NULL,
+  website     text NOT NULL,
+  repo        text,
+  x_handle    text,
+  logo_key    text NOT NULL,                              -- t/<hex>.webp in our image store
+  banner_key  text,
+  token_chain integer,                                    -- a token this same wallet launched here, or null
+  token       text,
+  status      text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'live', 'rejected', 'hidden', 'removed')),
+  reason      text,                                       -- why an admin rejected or hid it; the owner sees it
+  proposed    jsonb,
+  featured    boolean NOT NULL DEFAULT false,
+  rev         integer NOT NULL DEFAULT 1,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  updated_at  timestamptz NOT NULL DEFAULT now(),
+  listed_at   timestamptz                                 -- first approval; the directory's "newest" order
+);
+CREATE INDEX IF NOT EXISTS bb_projects_live_idx ON bb_projects (featured DESC, listed_at DESC) WHERE status = 'live';
+CREATE INDEX IF NOT EXISTS bb_projects_owner_idx ON bb_projects (owner);
+-- Who was already counted: one view per visitor and UTC day, one click per visitor and 30 minutes. `visitor` is a hash
+-- with a daily salt, mixed with the project (lib/launchpad/presence.ts). Rows are dropped after 2 days.
+CREATE TABLE IF NOT EXISTS bb_project_hits (
+  project_id bigint NOT NULL,
+  kind       text NOT NULL CHECK (kind IN ('view', 'click')),
+  visitor    text NOT NULL,
+  slot       timestamptz NOT NULL,
+  PRIMARY KEY (project_id, kind, visitor, slot)
+);
+CREATE INDEX IF NOT EXISTS bb_project_hits_slot_idx ON bb_project_hits (slot);
+-- The counts themselves: plain daily numbers that name nobody and stay.
+CREATE TABLE IF NOT EXISTS bb_project_daily (
+  project_id bigint NOT NULL,
+  day        date NOT NULL,
+  views      integer NOT NULL DEFAULT 0,
+  clicks     integer NOT NULL DEFAULT 0,
+  PRIMARY KEY (project_id, day)
+);
