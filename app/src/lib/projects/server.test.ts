@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { getMock, resetMock } from "../db-mock.ts";
 import { clearMemo } from "../launchpad/memo.ts";
-import { REVIEW_PAGE, getProject, listForReview, listProjects, myProjects, projectAction, recordProjectSeen, reviewProject } from "./server.ts";
+import { LIST_PAGE, REVIEW_PAGE, getProject, listForReview, listProjects, liveCategories, liveProjectPages, myProjects, projectAction, pruneProjectHits, recordProjectSeen, reviewProject } from "./server.ts";
 
 /** Guards and decisions with the database mocked; the SQL itself was run against Postgres (docs/projects.md rules). */
 const OWNER = "0x" + "1".repeat(40);
@@ -107,12 +108,13 @@ test("review: only an admin, only the version they read, with a reason to turn o
 test("review of a live project's change: approve applies it, reject keeps the page live", async () => {
   const proposed = { name: "Paper Ship", website: "https://ship.app/", repo: "", x_handle: "", token: "" };
   const review = (decision: string, reason = "") => reviewProject(signed(ADMIN, { slug: "paper-boat", rev: 3, decision, reason }));
+  const wrote = (i: number, value: string) => writes[i].values.some((v) => v === value);
   refused(await review("approve"), 409);
   world.row = { ...ROW, proposed };
   assert.deepEqual(await review("reject", "Wrong site"), { ok: true, status: "live" });
-  assert.ok(!writes[0].values.includes("https://ship.app/"));
+  assert.ok(!wrote(0, proposed.website));
   assert.deepEqual(await review("approve"), { ok: true, status: "live" });
-  assert.ok(writes[1].values.includes("https://ship.app/") && writes[1].values.includes("Paper Ship"));
+  assert.ok(wrote(1, proposed.website) && wrote(1, proposed.name));
 });
 
 test("nothing is public, and nothing counts, until the switch is on", async () => {
@@ -120,7 +122,8 @@ test("nothing is public, and nothing counts, until the switch is on", async () =
   getMock().query = async () => (asked++, [{ ...ROW }]);
   for (const mode of ["off", "invite"]) {
     process.env.PROJECTS = mode;
-    assert.deepEqual(await listProjects(), []);
+    assert.deepEqual(await listProjects(), { projects: [], hasMore: false });
+    assert.deepEqual([await liveCategories(), await liveProjectPages()], [[], []]);
     assert.equal(await getProject("paper-boat"), null);
     assert.equal(await recordProjectSeen({ kind: "view", slug: "paper-boat" }, "h"), false);
   }
@@ -129,7 +132,7 @@ test("nothing is public, and nothing counts, until the switch is on", async () =
 
 test("a public project carries no review state; the owner's list needs a signature", async () => {
   getMock().query = async (sql) => (sql.includes("WHERE p.") ? [{ ...ROW, reason: "x", proposed: { name: "y" } }] : []);
-  const [p] = await listProjects();
+  const { projects: [p] } = await listProjects();
   for (const k of ["reason", "proposed", "rev", "status", "clicks_30d"]) assert.ok(!(k in p), k);
   getMock().verifyResult = false;
   refused(await myProjects(signed(OWNER)), 401);
@@ -143,6 +146,35 @@ test("the admin queue is paged, so every project can be reached", async () => {
   rows = 3;
   const last = await listForReview(REVIEW_PAGE);
   assert.deepEqual([last.projects.length, last.hasMore], [3, false]);
+});
+
+test("the directory is paged, and each category's pages are its own", async () => {
+  const asked: unknown[][] = [];
+  getMock().query = async (sql, values) => (sql.includes("OFFSET") ? (asked.push(values), Array.from({ length: values.includes("games") ? 2 : LIST_PAGE + 1 }, (_, id) => ({ ...ROW, id }))) : []);
+  const all = await listProjects({ offset: LIST_PAGE });
+  assert.deepEqual([all.projects.length, all.hasMore], [LIST_PAGE, true]);
+  const games = await listProjects({ category: "games", offset: LIST_PAGE });
+  assert.deepEqual([games.projects.length, games.hasMore], [2, false], "never the other list's cached page");
+  assert.ok(asked.every((v) => v.at(-1) === LIST_PAGE));
+});
+
+test("old visitor rows go hourly, with the directory off too, and a failure is tried again", async () => {
+  delete process.env.PROJECTS;
+  let deletes = 0, broken = true;
+  getMock().query = async (sql) => {
+    if (sql.includes("DELETE FROM bb_project_hits") && (deletes++, broken)) throw new Error("db down");
+    return [];
+  };
+  const t = Date.now();
+  await assert.rejects(pruneProjectHits(t));
+  broken = false;
+  await pruneProjectHits(t + 15_000);
+  assert.equal(deletes, 2);
+  await pruneProjectHits(t + 60_000);
+  assert.equal(deletes, 2, "once an hour");
+  await pruneProjectHits(t + 3_700_000);
+  assert.equal(deletes, 3);
+  assert.match(readFileSync(new URL("../launchpad/loop.ts", import.meta.url), "utf8"), /void pruneProjectHits\(\)/);
 });
 
 test("a visitor's hash is mixed with the project, so two projects' visitors never link", async () => {

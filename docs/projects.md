@@ -41,7 +41,7 @@ Featured projects first, then newest. **Views and clicks never change the order*
 - **Click**: a visitor followed one of its links (site, source or X), once per 30 minutes.
 - Each shows from 10 up. The builder and the admins see every count.
 - A visitor is a hash of the address with the daily presence salt, mixed with the project. Bots and other sites' requests
-  are refused. Those rows are dropped after 2 days; only plain daily totals stay (`bb_project_daily`). People behind one
+  are refused. An hourly background job drops those rows once they are 2 days old, whether or not the directory is on; only plain daily totals stay (`bb_project_daily`). People behind one
   shared address count as one, so the numbers lean low. Set `PRESENCE_SALT` so every machine salts the same way.
 
-`GET /api/projects` serves the live projects as JSON.
+`GET /api/projects` serves the live projects as JSON, 60 at a time (`category`, `offset`; `has_more` says there are more).

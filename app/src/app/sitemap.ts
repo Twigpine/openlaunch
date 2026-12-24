@@ -3,7 +3,7 @@ import { CHAIN_IDS, CHAIN_KEYS, SITE_URL, chainKeyOf } from "@/lib/chainPublic";
 import { maybeDb } from "@/lib/db";
 import { CONFIGURED_CHAINS } from "@/lib/launchpad/config";
 import { projectPath } from "@/lib/projects/projects";
-import { listProjects } from "@/lib/projects/server";
+import { liveProjectPages } from "@/lib/projects/server";
 import { projectsMode } from "@/lib/projects/switch";
 import { canonicalUrl, staticSitemapEntries, tokenSitemapEntries, type SitemapEntry, type TokenRow } from "@/lib/seo";
 
@@ -43,7 +43,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // the directory, only while it is open
   let projects: SitemapEntry[] = [];
   if (projectsMode() === "on") {
-    const live = await listProjects().catch(() => []);
+    const live = await liveProjectPages().catch(() => []);
     projects = [
       { url: canonicalUrl(SITE_URL, "/projects"), changeFrequency: "daily", priority: 0.7 },
       ...live.map((p): SitemapEntry => ({ url: canonicalUrl(SITE_URL, projectPath(p.slug)), lastModified: p.updated_at, changeFrequency: "weekly", priority: 0.6 })),

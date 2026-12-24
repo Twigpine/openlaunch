@@ -3,6 +3,7 @@ import { NOT_DUE, pollAll } from "./indexer";
 import { forgetLiveIfNew } from "./liveCache";
 import { recheckProfiles } from "@/lib/profiles/server";
 import { computePointsIfDue } from "@/lib/points/server";
+import { pruneProjectHits } from "@/lib/projects/server";
 import { pairsTick } from "./pairsServer";
 import { revaluePairBurns } from "./pairApplyServer";
 
@@ -39,6 +40,8 @@ export function startLaunchSyncLoop(): boolean {
     void computePointsIfDue().catch((err) => console.warn("[points] compute:", err instanceof Error ? err.message : err));
     // community pairs: v4 price samples every minute, each pair's checks about hourly (self-throttled, one machine per pair); not awaited
     void pairsTick().catch((err) => console.warn("[pairs] tick:", err instanceof Error ? err.message : err));
+    // the project directory's visitor rows live 2 days, whether or not it is on (hourly, self-throttled)
+    void pruneProjectHits().catch((err) => console.warn("[projects] prune:", err instanceof Error ? err.message : err));
     void revaluePairBurns().catch((err) => console.warn("[pairs] applications:", err instanceof Error ? err.message : err));
   };
   const timer = setInterval(() => void tick(), interval);

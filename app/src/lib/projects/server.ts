@@ -22,6 +22,7 @@ import {
   sameIdentity,
   slugOf,
   tokenParts,
+  type ProjectCategory,
   type ProjectFields,
   type ProjectIdentity,
   type ProjectSeen,
@@ -79,15 +80,35 @@ function forgetProjects(): void {
   forgetMemoPrefix(MEMO);
 }
 
-/** The live projects: featured ones first, then newest. Views and clicks never decide the order. */
-export async function listProjects(): Promise<ProjectPublic[]> {
+export const LIST_PAGE = 60;
+/** A page of the live projects: featured ones first, then newest. Views and clicks never decide the order. */
+export async function listProjects({ category = null, offset = 0 }: { category?: ProjectCategory | null; offset?: number } = {}): Promise<{ projects: ProjectPublic[]; hasMore: boolean }> {
+  if (projectsMode() !== "on") return { projects: [], hasMore: false };
+  return memo(`${MEMO}list:${category ?? ""}:${offset}`, READ_TTL_MS, async () => {
+    const db = maybeDb();
+    if (!db) return { projects: [], hasMore: false };
+    const rows = await db<Row[]>`
+      ${withCounts(db)} WHERE p.status = 'live' AND (${category}::text IS NULL OR p.category = ${category})
+       ORDER BY p.featured DESC, p.listed_at DESC NULLS LAST, p.id DESC LIMIT ${LIST_PAGE + 1} OFFSET ${offset}`;
+    return { projects: rows.slice(0, LIST_PAGE).map(publicOf), hasMore: rows.length > LIST_PAGE };
+  });
+}
+
+/** The categories with a live project in them. */
+export async function liveCategories(): Promise<string[]> {
   if (projectsMode() !== "on") return [];
-  return memo(`${MEMO}list`, READ_TTL_MS, async () => {
+  return memo(`${MEMO}categories`, READ_TTL_MS, async () => {
     const db = maybeDb();
     if (!db) return [];
-    const rows = await db<Row[]>`${withCounts(db)} WHERE p.status = 'live' ORDER BY p.featured DESC, p.listed_at DESC NULLS LAST, p.id DESC LIMIT 500`;
-    return rows.map(publicOf);
+    return (await db<{ category: string }[]>`SELECT DISTINCT category FROM bb_projects WHERE status = 'live'`).map((r) => r.category);
   });
+}
+
+/** Every live project's address, for the sitemap (one file holds 50,000 at most, tokens and pages included). */
+export async function liveProjectPages(): Promise<{ slug: string; updated_at: string }[]> {
+  const db = maybeDb();
+  if (projectsMode() !== "on" || !db) return [];
+  return db<{ slug: string; updated_at: string }[]>`SELECT slug, updated_at FROM bb_projects WHERE status = 'live' ORDER BY listed_at DESC NULLS LAST, id DESC LIMIT 40000`;
 }
 
 /** One live project; null for any other, whatever the reason. */
@@ -305,9 +326,22 @@ export async function recordProjectSeen(seen: ProjectSeen, visitorHash: string, 
     SELECT hit.project_id, ${day}::text::date, ${view}::int, ${1 - view}::int FROM hit
     ON CONFLICT (project_id, day) DO UPDATE SET views = d.views + EXCLUDED.views, clicks = d.clicks + EXCLUDED.clicks
     RETURNING 1`;
-  if (nowMs - lastPrune > 3_600_000) {
-    lastPrune = nowMs;
-    void db`DELETE FROM bb_project_hits WHERE slot < now() - interval '2 days'`.catch(() => {});
-  }
   return rows.length > 0;
+}
+
+/**
+ * Drop the visitor rows older than 2 days, hourly, from the background loop: with no visitors, or with the directory
+ * switched off again, they still go. A failed try is made again on the next tick.
+ */
+export async function pruneProjectHits(nowMs = Date.now()): Promise<void> {
+  const db = maybeDb();
+  if (!db || nowMs - lastPrune < 3_600_000) return;
+  const before = lastPrune;
+  lastPrune = nowMs;
+  try {
+    await db`DELETE FROM bb_project_hits WHERE slot < now() - interval '2 days'`;
+  } catch (err) {
+    lastPrune = before;
+    throw err;
+  }
 }

@@ -1,16 +1,21 @@
 import { NextResponse } from "next/server";
 import { rateLimited } from "@/lib/launchpad/editServer";
 import { clientIp, readJson } from "@/lib/profiles/http";
-import { listProjects, projectAction } from "@/lib/projects/server";
+import { clampOffset } from "@/lib/launchpad/paging";
+import { isProjectCategory } from "@/lib/projects/projects";
+import { LIST_PAGE, listProjects, projectAction } from "@/lib/projects/server";
 import { projectsMode } from "@/lib/projects/switch";
 
 export const dynamic = "force-dynamic";
 
-/** GET: the live projects, as the directory shows them (featured first, then newest). */
-export async function GET() {
-  if (projectsMode() !== "on") return NextResponse.json({ enabled: false, projects: [] }, { headers: { "cache-control": "no-store" } });
+/** GET ?category=&offset=: a page of the live projects, as the directory shows them (featured first, then newest). */
+export async function GET(req: Request) {
+  if (projectsMode() !== "on") return NextResponse.json({ enabled: false, projects: [], has_more: false }, { headers: { "cache-control": "no-store" } });
   try {
-    return NextResponse.json({ enabled: true, projects: await listProjects() }, { headers: { "cache-control": "no-store" } });
+    const q = new URL(req.url).searchParams;
+    const category = q.get("category");
+    const page = await listProjects({ category: isProjectCategory(category) ? category : null, offset: clampOffset(q.get("offset")) });
+    return NextResponse.json({ enabled: true, projects: page.projects, has_more: page.hasMore, page_size: LIST_PAGE }, { headers: { "cache-control": "no-store" } });
   } catch (err) {
     console.error("[projects] list failed:", err instanceof Error ? err.message : err);
     return NextResponse.json({ error: "could not load projects" }, { status: 502 });

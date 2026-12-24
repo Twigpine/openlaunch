@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useConfig } from "wagmi";
 import { useAdminAccount } from "@/components/admin/AdminAccount";
 import { btn, card } from "@/components/ui";
@@ -32,22 +32,25 @@ type Queue = { mode: ProjectsMode; projects: ProjectPrivate[]; has_more: boolean
 export default function ProjectReviewAdmin() {
   const { address } = useAdminAccount();
   const config = useConfig();
-  const [data, setData] = useState<Queue | null>(null);
-  const [offset, setOffset] = useState(0);
+  const [data, setData] = useState<(Queue & { offset: number }) | null>(null);
+  const latest = useRef(0);
   const [reasons, setReasons] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const load = useCallback(async () => {
+  // only the newest request may change the panel, and `data.offset` is always the page on screen
+  const load = useCallback(async (offset: number) => {
+    const mine = ++latest.current;
     try {
       const res = await fetch(`/api/projects/queue?offset=${offset}`, { cache: "no-store" });
       if (!res.ok) throw new Error(`request failed (HTTP ${res.status})`);
-      setData((await res.json()) as Queue);
+      const queue = (await res.json()) as Queue;
+      if (mine === latest.current) setData({ ...queue, offset });
     } catch (e) {
-      setMsg({ ok: false, text: `Could not load the projects: ${friendlyError(e)}` });
+      if (mine === latest.current) setMsg({ ok: false, text: `Could not load the projects: ${friendlyError(e)}` });
     }
-  }, [offset]);
+  }, []);
   useEffect(() => {
-    const id = setTimeout(() => void load(), 0);
+    const id = setTimeout(() => void load(0), 0);
     return () => clearTimeout(id);
   }, [load]);
 
@@ -67,7 +70,7 @@ export default function ProjectReviewAdmin() {
     } catch (e) {
       setMsg({ ok: false, text: friendlyError(e) });
     } finally {
-      await load();
+      await load(data?.offset ?? 0);
       setBusy(false);
     }
   }
@@ -107,10 +110,10 @@ export default function ProjectReviewAdmin() {
           </div>
         );
       })}
-      {data && (offset > 0 || data.has_more) ? (
+      {data && (data.offset > 0 || data.has_more) ? (
         <div className="flex gap-2">
-          <button type="button" disabled={busy || offset === 0} onClick={() => setOffset(Math.max(0, offset - data.page_size))} className={btn.secondarySm}>Previous</button>
-          <button type="button" disabled={busy || !data.has_more} onClick={() => setOffset(offset + data.page_size)} className={btn.secondarySm}>Next</button>
+          <button type="button" disabled={busy || data.offset === 0} onClick={() => void load(Math.max(0, data.offset - data.page_size))} className={btn.secondarySm}>Previous</button>
+          <button type="button" disabled={busy || !data.has_more} onClick={() => void load(data.offset + data.page_size)} className={btn.secondarySm}>Next</button>
         </div>
       ) : null}
       {msg ? <p role="status" className={`text-xs ${msg.ok ? "text-up" : "text-down-ink"}`}>{msg.text}</p> : null}

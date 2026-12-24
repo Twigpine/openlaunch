@@ -11,6 +11,7 @@ import { friendlyError } from "@/lib/errors";
 import { nowMs } from "@/lib/launchpad/time";
 import { nonce } from "@/lib/nonce";
 import { EMPTY_DRAFT, applyUpload, newDraft, nextOwner, type Draft, type FormOwner } from "@/lib/projects/draft";
+import { allLaunches, type Launch } from "@/lib/projects/launches";
 import {
   PROJECT_CATEGORIES,
   PROJECT_DESCRIPTION_MAX,
@@ -28,8 +29,6 @@ import {
 import type { ProjectPrivate } from "@/lib/projects/server";
 import { useHydratedAccount } from "@/lib/useHydratedAccount";
 import { walletOnChain } from "@/lib/walletOnChain";
-
-type Launch = { chain: string; token: string; name: string; symbol: string };
 
 /** What the builder edits: a live project with a change in review opens on the change, not on the page's old values. */
 function draftOf(p: ProjectPrivate): Draft {
@@ -78,10 +77,7 @@ function WalletProjects({ open }: { open: boolean }) {
   useEffect(() => {
     if (!address) return;
     let gone = false;
-    fetch(`/api/launch/list?launcher=${address}&limit=50`)
-      .then((r) => (r.ok ? r.json() : { launches: [] }))
-      .then((d: { launches: Launch[] }) => (gone ? undefined : setLaunches({ wallet: address, rows: d.launches })))
-      .catch(() => {});
+    void allLaunches(address).then((rows) => (gone ? undefined : setLaunches({ wallet: address, rows })));
     return () => {
       gone = true;
     };
@@ -177,68 +173,71 @@ function WalletProjects({ open }: { open: boolean }) {
         ) : null}
       </section>
 
-      <form id="project-form" className={`${card} scroll-mt-28 space-y-5 p-5`} onSubmit={(e) => { e.preventDefault(); void send(editing ? "edit" : "submit", editing ?? undefined); }}>
-        <h2 className="text-base font-semibold text-ink">{editing ? "Edit your project" : "List a project"}</h2>
-        {address && !who?.v ? <p className="rounded-xl border border-warm/40 bg-warm-soft px-4 py-3 text-sm text-warm-ink">You need an openlaunch profile with a verified X account first. <Link href="/me" className="font-semibold underline">Set it up on your dashboard</Link>.</p> : null}
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label htmlFor="project-name" className={label}>Name</label>
-            <input id="project-name" required maxLength={PROJECT_NAME_MAX} value={f.name} onChange={(e) => set("name")(e.target.value)} className={input} />
+      <form id="project-form" className={`${card} scroll-mt-28 p-5`} onSubmit={(e) => { e.preventDefault(); void send(editing ? "edit" : "submit", editing ?? undefined); }}>
+        {/* locked while a save is signed and sent: what is typed then would be neither saved nor kept */}
+        <fieldset disabled={busy} className="min-w-0 space-y-5">
+          <h2 className="text-base font-semibold text-ink">{editing ? "Edit your project" : "List a project"}</h2>
+          {address && !who?.v ? <p className="rounded-xl border border-warm/40 bg-warm-soft px-4 py-3 text-sm text-warm-ink">You need an openlaunch profile with a verified X account first. <Link href="/me" className="font-semibold underline">Set it up on your dashboard</Link>.</p> : null}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="project-name" className={label}>Name</label>
+              <input id="project-name" required maxLength={PROJECT_NAME_MAX} value={f.name} onChange={(e) => set("name")(e.target.value)} className={input} />
+            </div>
+            <div>
+              <label htmlFor="project-category" className={label}>Category</label>
+              <select id="project-category" value={f.category} onChange={(e) => set("category")(e.target.value)} className={input}>
+                {PROJECT_CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+              </select>
+            </div>
           </div>
           <div>
-            <label htmlFor="project-category" className={label}>Category</label>
-            <select id="project-category" value={f.category} onChange={(e) => set("category")(e.target.value)} className={input}>
-              {PROJECT_CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
-            </select>
-          </div>
-        </div>
-        <div>
-          <label htmlFor="project-tagline" className={label}>One-liner</label>
-          <input id="project-tagline" required maxLength={PROJECT_TAGLINE_MAX} value={f.tagline} onChange={(e) => set("tagline")(e.target.value)} placeholder="What it does, in one sentence" className={input} />
-        </div>
-        <div>
-          <label htmlFor="project-description" className={label}>Description</label>
-          <textarea id="project-description" required maxLength={PROJECT_DESCRIPTION_MAX} value={f.description} onChange={(e) => set("description")(e.target.value)} placeholder="Who it is for, and why you built it" className={`${input} h-auto min-h-36 py-3`} />
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label htmlFor="project-website" className={label}>Website</label>
-            <input id="project-website" required inputMode="url" maxLength={PROJECT_URL_MAX} value={f.website} onChange={(e) => set("website")(e.target.value)} placeholder="https://" className={input} />
+            <label htmlFor="project-tagline" className={label}>One-liner</label>
+            <input id="project-tagline" required maxLength={PROJECT_TAGLINE_MAX} value={f.tagline} onChange={(e) => set("tagline")(e.target.value)} placeholder="What it does, in one sentence" className={input} />
           </div>
           <div>
-            <label htmlFor="project-repo" className={label}>Source code <span className="font-normal text-muted">· optional</span></label>
-            <input id="project-repo" inputMode="url" maxLength={PROJECT_URL_MAX} value={f.repo} onChange={(e) => set("repo")(e.target.value)} placeholder="https://github.com/…" className={input} />
+            <label htmlFor="project-description" className={label}>Description</label>
+            <textarea id="project-description" required maxLength={PROJECT_DESCRIPTION_MAX} value={f.description} onChange={(e) => set("description")(e.target.value)} placeholder="Who it is for, and why you built it" className={`${input} h-auto min-h-36 py-3`} />
           </div>
-          <div>
-            <label htmlFor="project-x" className={label}>Project&apos;s X account <span className="font-normal text-muted">· optional</span></label>
-            <input id="project-x" maxLength={PROJECT_URL_MAX} value={f.x_handle} onChange={(e) => set("x_handle")(e.target.value)} placeholder="handle" className={input} />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label htmlFor="project-website" className={label}>Website</label>
+              <input id="project-website" required inputMode="url" maxLength={PROJECT_URL_MAX} value={f.website} onChange={(e) => set("website")(e.target.value)} placeholder="https://" className={input} />
+            </div>
+            <div>
+              <label htmlFor="project-repo" className={label}>Source code <span className="font-normal text-muted">· optional</span></label>
+              <input id="project-repo" inputMode="url" maxLength={PROJECT_URL_MAX} value={f.repo} onChange={(e) => set("repo")(e.target.value)} placeholder="https://github.com/…" className={input} />
+            </div>
+            <div>
+              <label htmlFor="project-x" className={label}>Project&apos;s X account <span className="font-normal text-muted">· optional</span></label>
+              <input id="project-x" maxLength={PROJECT_URL_MAX} value={f.x_handle} onChange={(e) => set("x_handle")(e.target.value)} placeholder="handle" className={input} />
+            </div>
+            <div>
+              <label htmlFor="project-token" className={label}>Token <span className="font-normal text-muted">· optional</span></label>
+              <select id="project-token" value={f.token} onChange={(e) => set("token")(e.target.value)} className={input}>
+                <option value="">No token</option>
+                {/* keep the project's own choice listed while the launches load */}
+                {f.token && !tokens.some((t) => `${t.chain}:${t.token}` === f.token) ? <option value={f.token}>Current token</option> : null}
+                {tokens.map((t) => <option key={`${t.chain}:${t.token}`} value={`${t.chain}:${t.token}`}>{t.name} ({t.symbol}){isChainKey(t.chain) ? ` on ${CHAIN_LABELS[t.chain]}` : ""}</option>)}
+              </select>
+              <p className={helper}>Only tokens this wallet launched here.</p>
+            </div>
           </div>
-          <div>
-            <label htmlFor="project-token" className={label}>Token <span className="font-normal text-muted">· optional</span></label>
-            <select id="project-token" value={f.token} onChange={(e) => set("token")(e.target.value)} className={input}>
-              <option value="">No token</option>
-              {/* keep the project's own choice listed while the launches load */}
-              {f.token && !tokens.some((t) => `${t.chain}:${t.token}` === f.token) ? <option value={f.token}>Current token</option> : null}
-              {tokens.map((t) => <option key={`${t.chain}:${t.token}`} value={`${t.chain}:${t.token}`}>{t.name} ({t.symbol}){isChainKey(t.chain) ? ` on ${CHAIN_LABELS[t.chain]}` : ""}</option>)}
-            </select>
-            <p className={helper}>Only tokens this wallet launched here.</p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <p className={label}>Logo</p>
+              <ImageUpload key={f.gen} value={f.logo_key} onChange={(logo_key) => upload({ logo_key })} onBusy={(logo_busy) => upload({ logo_busy })} wallet={address} compact noun="project" uploadOnly />
+            </div>
+            <div>
+              <p className={label}>Banner <span className="font-normal text-muted">· optional</span></p>
+              <ImageUpload key={f.gen} value={f.banner_key} onChange={(banner_key) => upload({ banner_key })} onBusy={(banner_busy) => upload({ banner_busy })} wallet={address} kind="banner" noun="project" uploadOnly />
+            </div>
           </div>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <p className={label}>Logo</p>
-            <ImageUpload key={f.gen} value={f.logo_key} onChange={(logo_key) => upload({ logo_key })} onBusy={(logo_busy) => upload({ logo_busy })} wallet={address} compact noun="project" uploadOnly />
+          <p className="text-sm text-muted">{editing ? "Text and pictures on a live page change right away. A new name or link shows once a person has reviewed it." : "Free. List only what you built or work on. A person reviews every project before it shows."}</p>
+          <div className="flex flex-wrap gap-3">
+            <button type="submit" disabled={!address || busy || uploading} className={btn.primary}>{!address ? "Connect a wallet first" : uploading ? "Uploading…" : busy ? "Working…" : editing ? "Sign and save" : "Sign and send for review"}</button>
+            {editing ? <button type="button" disabled={busy} onClick={() => { setEditing(null); setF(newDraft()); }} className={btn.secondary}>Cancel</button> : null}
           </div>
-          <div>
-            <p className={label}>Banner <span className="font-normal text-muted">· optional</span></p>
-            <ImageUpload key={f.gen} value={f.banner_key} onChange={(banner_key) => upload({ banner_key })} onBusy={(banner_busy) => upload({ banner_busy })} wallet={address} kind="banner" noun="project" uploadOnly />
-          </div>
-        </div>
-        <p className="text-sm text-muted">{editing ? "Text and pictures on a live page change right away. A new name or link shows once a person has reviewed it." : "Free. List only what you built or work on. A person reviews every project before it shows."}</p>
-        <div className="flex flex-wrap gap-3">
-          <button type="submit" disabled={!address || busy || uploading} className={btn.primary}>{!address ? "Connect a wallet first" : uploading ? "Uploading…" : busy ? "Working…" : editing ? "Sign and save" : "Sign and send for review"}</button>
-          {editing ? <button type="button" disabled={busy} onClick={() => { setEditing(null); setF(newDraft()); }} className={btn.secondary}>Cancel</button> : null}
-        </div>
+        </fieldset>
       </form>
       {msg ? <p role={msg.ok ? "status" : "alert"} className={`text-sm ${msg.ok ? "text-up" : "text-down-ink"}`}>{msg.text}</p> : null}
     </div>

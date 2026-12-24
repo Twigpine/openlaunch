@@ -46,6 +46,8 @@ export default function ImageUpload({ value, onChange, wallet, compact = false, 
   async function upload(file: File) {
     // one upload at a time: a second drop must not end the first one's busy state, or land before it
     if (active.current) return;
+    // a drop reaches the zone even inside a disabled fieldset, where the browser already blocks the picker
+    if (fileRef.current?.matches(":disabled")) return;
     setErr(null);
     if (!wallet) return setErr("Connect a wallet to upload.");
     if (file.size > max) return setErr(`Max ${max / 1024 / 1024} MB.`);

@@ -694,7 +694,7 @@ CREATE TABLE IF NOT EXISTS bb_projects (
 CREATE INDEX IF NOT EXISTS bb_projects_live_idx ON bb_projects (featured DESC, listed_at DESC) WHERE status = 'live';
 CREATE INDEX IF NOT EXISTS bb_projects_owner_idx ON bb_projects (owner);
 -- Who was already counted: one view per visitor and UTC day, one click per visitor and 30 minutes. `visitor` is a hash
--- with a daily salt, mixed with the project (lib/launchpad/presence.ts). Rows are dropped after 2 days.
+-- with a daily salt, mixed with the project (lib/launchpad/presence.ts). An hourly job drops rows older than 2 days.
 CREATE TABLE IF NOT EXISTS bb_project_hits (
   project_id bigint NOT NULL,
   kind       text NOT NULL CHECK (kind IN ('view', 'click')),
