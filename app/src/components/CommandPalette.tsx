@@ -21,7 +21,7 @@ type LaunchesResponse = { launches?: Parameters<typeof paletteTokenFrom>[0][] };
  * ⌘K search: tokens (by name, symbol or address), pages and a few actions, from any screen.
  * Base UI's Dialog + inline Autocomplete own focus, keyboard navigation and the listbox semantics.
  */
-export default function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+export default function CommandPalette({ open, onOpenChange, projects = false }: { open: boolean; onOpenChange: (open: boolean) => void; projects?: boolean }) {
   const router = useRouter();
   const { resolvedTheme, setTheme } = useTheme();
   const openBridge = useOpenBridge();
@@ -70,7 +70,7 @@ export default function CommandPalette({ open, onOpenChange }: { open: boolean; 
   const earn = useEarnInfo(open)?.enabled === true;
   // the Boosted entry follows the live poll's switch: no request of its own
   const boost = useBoostOn();
-  const groups = useMemo(() => buildPaletteGroups({ query, tokens: current?.tokens ?? [], trending: trending ?? [], theme, earn, boost }), [query, current, trending, theme, earn, boost]);
+  const groups = useMemo(() => buildPaletteGroups({ query, tokens: current?.tokens ?? [], trending: trending ?? [], theme, earn, boost, projects }), [query, current, trending, theme, earn, boost, projects]);
   const status = searching ? "Searching tokens…" : current?.failed ? "Token search is unavailable right now. Pages and actions still work." : "";
 
   const close = () => {

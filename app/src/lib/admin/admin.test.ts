@@ -158,7 +158,7 @@ function routes(dir = path.join(SRC, "app/api"), out: string[] = []): string[] {
   return out;
 }
 /** Anything that reads or does admin things. A new route using one of these is caught below if it skips the session. */
-const ADMIN_MARKERS = /\b(adminWallets|admitAdmin|moderateBoost|moderatePair|reviewApplication|moderateProfile|listProfilesForReview|listReported|getBoostStats|moderate)\(/;
+const ADMIN_MARKERS = /\b(adminWallets|admitAdmin|moderateBoost|moderatePair|reviewApplication|moderateProfile|listProfilesForReview|listReported|getBoostStats|moderate|reviewProject|listForReview)\(/;
 /** The only admin handlers without a session: the ones that create it. */
 const SIGN_IN = new Set(["admin/session:POST", "admin/nonce:POST"]);
 
@@ -180,11 +180,11 @@ test("every handler of every admin route requires the admin session", () => {
       assert.ok(gated, `${rel} ${h[1]} does not check the admin session`);
     }
   }
-  assert.deepEqual(found.sort(), ["admin/nonce", "admin/session", "boost/mod", "boost/stats", "pairs/mod", "pairs/review", "points/admin", "posts/mod", "posts/reported", "profile/admin"]);
+  assert.deepEqual(found.sort(), ["admin/nonce", "admin/session", "boost/mod", "boost/stats", "pairs/mod", "pairs/review", "points/admin", "posts/mod", "posts/reported", "profile/admin", "projects/queue", "projects/review"]);
 });
 
 test("admin actions: the session is checked before the action, against the wallet that signed it", () => {
-  for (const [rel, call] of [["boost/mod", "moderateBoost("], ["pairs/mod", "moderatePair("], ["pairs/review", "reviewApplication("], ["profile/admin", "moderateProfile("], ["points/admin", "admitAdmin("]] as const) {
+  for (const [rel, call] of [["boost/mod", "moderateBoost("], ["pairs/mod", "moderatePair("], ["pairs/review", "reviewApplication("], ["profile/admin", "moderateProfile("], ["projects/review", "reviewProject("], ["points/admin", "admitAdmin("]] as const) {
     const s = src(`app/api/${rel}/route.ts`);
     const post = s.slice(s.indexOf("export async function POST("));
     const gate = post.search(/requireAdminAction\(req, b\.wallet\)/);
@@ -224,13 +224,13 @@ test("the admin page renders no panel without a session", () => {
   const s = src("app/admin/page.tsx");
   const gate = s.slice(s.indexOf("if (!admin) {"), s.indexOf("  return (\n    <main className=\"mx-auto max-w-3xl"));
   assert.match(gate, /<AdminSignIn \/>/);
-  for (const panel of ["AdminQueue", "ProfileQueue", "PointsAdmin", "BoostAdmin", "PairsAdmin", "PairReviewAdmin", "AdminWalletProvider"]) assert.doesNotMatch(gate, new RegExp(`<${panel}`), panel);
+  for (const panel of ["AdminQueue", "ProfileQueue", "PointsAdmin", "BoostAdmin", "PairsAdmin", "PairReviewAdmin", "ProjectReviewAdmin", "AdminWalletProvider"]) assert.doesNotMatch(gate, new RegExp(`<${panel}`), panel);
   assert.match(s, /<AdminWalletProvider wallet=\{admin\.wallet\}>\n\s*<AdminQueue \/>[\s\S]*<PairReviewAdmin \/>\n\s*<\/AdminWalletProvider>/);
   assert.match(s, /robots: \{ index: false, follow: false \}/);
 });
 
 test("the panels act only from the signed-in wallet and never put a wallet in a URL", () => {
-  for (const f of ["components/launchpad/AdminQueue.tsx", "components/profile/ProfileQueue.tsx", "components/points/PointsAdmin.tsx", "components/launchpad/BoostAdmin.tsx", "components/launchpad/PairsAdmin.tsx", "components/launchpad/PairReviewAdmin.tsx"]) {
+  for (const f of ["components/launchpad/AdminQueue.tsx", "components/profile/ProfileQueue.tsx", "components/points/PointsAdmin.tsx", "components/launchpad/BoostAdmin.tsx", "components/launchpad/PairsAdmin.tsx", "components/launchpad/PairReviewAdmin.tsx", "components/projects/ProjectReviewAdmin.tsx"]) {
     const s = src(f);
     assert.match(s, /const \{ address \} = useAdminAccount\(\);/, f);
     assert.doesNotMatch(s, /useHydratedAccount/, f);

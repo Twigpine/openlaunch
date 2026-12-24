@@ -28,12 +28,15 @@ function previewUrl(value: string): string | null {
  * (uploads are rate-limited per wallet server-side). `kind="banner"` picks the wide banner instead of
  * the square logo: a 3:1 drop zone that previews the banner across its full width. `stacked` (from sm up)
  * fills the height it is given, so a logo and a banner side by side end level: the logo's tile sits above
- * its words, and the banner zone drops its fixed 3:1 for the row's height.
+ * its words, and the banner zone drops its fixed 3:1 for the row's height. `noun` is what the picture is of, for
+ * screen readers; `uploadOnly` drops the URL field where only our own image store is accepted;
+ * `onBusy` says when an upload starts and ends, for a form that must not be sent meanwhile.
  */
-export default function ImageUpload({ value, onChange, wallet, compact = false, kind = "logo", stacked = false }: { value: string; onChange: (url: string) => void; wallet: string | undefined; compact?: boolean; kind?: ImageRole; stacked?: boolean }) {
+export default function ImageUpload({ value, onChange, wallet, compact = false, kind = "logo", stacked = false, noun = "token", uploadOnly = false, onBusy }: { value: string; onChange: (url: string) => void; wallet: string | undefined; compact?: boolean; kind?: ImageRole; stacked?: boolean; noun?: string; uploadOnly?: boolean; onBusy?: (busy: boolean) => void }) {
   const id = useId();
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  const active = useRef(false);
   const [err, setErr] = useState<string | null>(null);
   const [over, setOver] = useState(false);
   const preview = previewUrl(value);
@@ -41,13 +44,19 @@ export default function ImageUpload({ value, onChange, wallet, compact = false, 
   const max = maxBytesFor(kind);
 
   async function upload(file: File) {
+    // one upload at a time: a second drop must not end the first one's busy state, or land before it
+    if (active.current) return;
+    // a drop reaches the zone even inside a disabled fieldset, where the browser already blocks the picker
+    if (fileRef.current?.matches(":disabled")) return;
     setErr(null);
     if (!wallet) return setErr("Connect a wallet to upload.");
     if (file.size > max) return setErr(`Max ${max / 1024 / 1024} MB.`);
-    const head = new Uint8Array(await file.slice(0, 16).arrayBuffer());
-    if (!sniffImage(head)) return setErr("PNG, JPEG, WebP or GIF only.");
+    active.current = true;
     setBusy(true);
+    onBusy?.(true);
     try {
+      const head = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+      if (!sniffImage(head)) throw new Error("PNG, JPEG, WebP or GIF only.");
       const fd = new FormData();
       fd.set("wallet", wallet);
       fd.set("kind", kind);
@@ -59,7 +68,9 @@ export default function ImageUpload({ value, onChange, wallet, compact = false, 
     } catch (e) {
       setErr(e instanceof Error ? e.message : "upload failed");
     } finally {
+      active.current = false;
       setBusy(false);
+      onBusy?.(false);
     }
   }
 
@@ -67,7 +78,7 @@ export default function ImageUpload({ value, onChange, wallet, compact = false, 
   const zone = {
     role: "button" as const,
     tabIndex: 0,
-    "aria-label": banner ? "Upload token banner" : "Upload token image",
+    "aria-label": banner ? `Upload ${noun} banner` : `Upload ${noun} image`,
     onClick: () => !busy && fileRef.current?.click(),
     onKeyDown: (e: React.KeyboardEvent) => {
       if (e.key === "Enter" || e.key === " ") {
@@ -150,10 +161,10 @@ export default function ImageUpload({ value, onChange, wallet, compact = false, 
         </div>
       )}
       {err ? <p className="text-xs text-red-600 mt-1.5">{err}</p> : null}
-      <details className="mt-2">
+      {uploadOnly ? null : <details className="mt-2">
         <summary className={`${helper} cursor-pointer select-none`}>{banner ? "or paste a banner URL" : "or paste an image URL"}</summary>
         <input className={`${inputCls} mt-2`} value={value} onChange={(e) => onChange(e.target.value)} placeholder={banner ? "https://…/banner.png" : "https://…/logo.png"} inputMode="url" aria-label={banner ? "Banner URL" : "Image URL"} />
-      </details>
+      </details>}
     </div>
   );
 }

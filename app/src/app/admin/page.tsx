@@ -7,6 +7,7 @@ import PointsAdmin from "@/components/points/PointsAdmin";
 import BoostAdmin from "@/components/launchpad/BoostAdmin";
 import PairsAdmin from "@/components/launchpad/PairsAdmin";
 import PairReviewAdmin from "@/components/launchpad/PairReviewAdmin";
+import ProjectReviewAdmin from "@/components/projects/ProjectReviewAdmin";
 import AdminSignIn from "@/components/admin/AdminSignIn";
 import AdminSessionBar from "@/components/admin/AdminSessionBar";
 import { AdminWalletProvider } from "@/components/admin/AdminAccount";
@@ -30,7 +31,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * The moderation page. Without an admin session it is only the sign-in card: no panel and no admin data is rendered.
- * With one: reported posts, the profiles queue, season points, the Boosted lane and community pairs, each action a
+ * With one: reported posts, the profiles queue, season points, the Boosted lane, projects and community pairs, each action a
  * signature from the signed-in admin wallet as well.
  */
 export default async function AdminPage() {
@@ -46,7 +47,7 @@ export default async function AdminPage() {
     <main className="mx-auto max-w-3xl px-4 pt-8 sm:pt-10 pb-16 space-y-6">
       <header>
         <h1 className="font-display font-bold tracking-[-0.02em] text-ink text-3xl">Moderation</h1>
-        <p className="mt-2 text-base text-body">Reported posts, profiles, season points, the Boosted lane and community pairs. Every action is a signature from the signed-in admin wallet.</p>
+        <p className="mt-2 text-base text-body">Reported posts, profiles, season points, the Boosted lane, projects and community pairs. Every action is a signature from the signed-in admin wallet.</p>
       </header>
       <AdminSessionBar wallet={admin.wallet} expiresAt={admin.expiresAt} id={admin.id} />
       <AdminWalletProvider wallet={admin.wallet}>
@@ -54,6 +55,7 @@ export default async function AdminPage() {
         <ProfileQueue />
         <PointsAdmin />
         <BoostAdmin />
+        <ProjectReviewAdmin />
         <PairsAdmin />
         <PairReviewAdmin />
       </AdminWalletProvider>
