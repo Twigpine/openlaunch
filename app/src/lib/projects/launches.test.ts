@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { allLaunches } from "./launches.ts";
 
 const row = (i: number) => ({ chain: "base", token: `0x${i}`, name: `T${i}`, symbol: "T" });
@@ -21,4 +22,9 @@ test("a failed page keeps what came before; a repeated token is kept once", asyn
   const same = async () => Response.json({ launches: [row(1)], has_more: ++calls < 3 });
   assert.deepEqual(await allLaunches("0xa", same), [row(1)]);
   assert.equal(calls, 3);
+});
+
+test("a wallet's launches have one fixed order, so no page skips one tied inside a block", () => {
+  const queries = readFileSync(new URL("../launchpad/queries.ts", import.meta.url), "utf8");
+  assert.match(queries, /l\.block_number DESC\$\{opts\.launcher \? db`, l\.token` : db``\}/);
 });

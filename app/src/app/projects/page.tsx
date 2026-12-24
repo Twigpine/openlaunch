@@ -18,7 +18,7 @@ export const metadata = pageMetadata({
   description: "Projects listed by the people building them, each reviewed by a person. No token needed, and listing is free.",
 });
 export const dynamic = "force-dynamic";
-const MAX_PAGE = 1000;
+const MAX_PAGE = 1_000_000; // only keeps the offset a number Postgres takes
 
 /** The project directory: featured ones first, then the newest. */
 export default async function ProjectsPage({ searchParams }: { searchParams: Promise<{ category?: string | string[]; page?: string | string[] }> }) {
