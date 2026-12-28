@@ -11,7 +11,7 @@ import { friendlyError } from "@/lib/errors";
 import { nowMs } from "@/lib/launchpad/time";
 import { nonce } from "@/lib/nonce";
 import { EMPTY_DRAFT, applyUpload, newDraft, nextOwner, type Draft, type FormOwner } from "@/lib/projects/draft";
-import { allLaunches, type Launch } from "@/lib/projects/launches";
+import { allLaunches, type LaunchesRead } from "@/lib/projects/launches";
 import {
   PROJECT_CATEGORIES,
   PROJECT_DESCRIPTION_MAX,
@@ -65,8 +65,8 @@ function WalletProjects({ open }: { open: boolean }) {
   const [f, setF] = useState<Draft>(EMPTY_DRAFT);
   const [editing, setEditing] = useState<string | null>(null);
   const [mine, setMine] = useState<{ wallet: string; projects: ProjectPrivate[] } | null>(null);
-  const [launches, setLaunches] = useState<{ wallet: string; rows: Launch[]; complete: boolean } | null>(null);
-  const [launchTry, setLaunchTry] = useState(0);
+  const [launches, setLaunches] = useState<(LaunchesRead & { wallet: string }) | null>(null);
+  const [readingMore, setReadingMore] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -78,15 +78,22 @@ function WalletProjects({ open }: { open: boolean }) {
   useEffect(() => {
     if (!address) return;
     let gone = false;
-    void allLaunches(address).then((r) => (gone ? undefined : setLaunches({ wallet: address, rows: r.launches, complete: r.complete })));
+    void allLaunches(address).then((r) => (gone ? undefined : setLaunches({ wallet: address, ...r })));
     return () => {
       gone = true;
     };
-  }, [address, launchTry]);
+  }, [address]);
+  /** Go on with a token list that stopped early; what it already has stays in the choice. */
+  async function moreLaunches() {
+    if (!launches || readingMore) return;
+    setReadingMore(true);
+    setLaunches({ wallet: launches.wallet, ...(await allLaunches(launches.wallet, launches)) });
+    setReadingMore(false);
+  }
 
   // another wallet's private list never stays on screen after a switch
   const listed = mine && mine.wallet === address ? mine.projects : null;
-  const tokens = launches && launches.wallet === address ? launches.rows : [];
+  const tokens = launches && launches.wallet === address ? launches.launches : [];
 
   async function sign(build: (s: { wallet: string; nonce: string; ts: number }) => string) {
     const s = { wallet: address!, nonce: nonce(), ts: nowMs() };
@@ -221,8 +228,8 @@ function WalletProjects({ open }: { open: boolean }) {
                 {tokens.map((t) => <option key={`${t.chain}:${t.token}`} value={`${t.chain}:${t.token}`}>{t.name} ({t.symbol}){isChainKey(t.chain) ? ` on ${CHAIN_LABELS[t.chain]}` : ""}</option>)}
               </select>
               <p className={helper}>Only tokens this wallet launched here.</p>
-              {launches && launches.wallet === address && !launches.complete ? (
-                <p role="status" className="mt-1 text-xs text-warm-ink">Your token list did not fully load. <button type="button" onClick={() => { setLaunches(null); setLaunchTry((n) => n + 1); }} className="font-semibold underline">Try again</button></p>
+              {launches && launches.wallet === address && launches.next !== null ? (
+                <p role="status" className="mt-1 text-xs text-warm-ink">Your token list did not fully load. <button type="button" disabled={readingMore} onClick={() => void moreLaunches()} className="font-semibold underline">{readingMore ? "Loading…" : "Load the rest"}</button></p>
               ) : null}
             </div>
           </div>

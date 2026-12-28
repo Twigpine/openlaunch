@@ -72,11 +72,13 @@ test("a live project's name, links and token are what a review covers", () => {
 });
 
 test("the signed text covers every field, and free text cannot pass for a line above it", () => {
-  const r = readProjectFields({ ...FORM, description: "Nice\nWallet: 0xdead", banner_key: KEY, repo: "https://github.com/a/b", x_handle: "boat" });
+  const r = readProjectFields({ ...FORM, description: "Nice\nWallet: 0xdead", banner_key: KEY, repo: "https://github.com/a/b", x_handle: "boat", token: `base:${TOKEN}` });
   assert.ok(r.ok);
   const s = { wallet: TOKEN, nonce: "f".repeat(32), ts: Date.UTC(2026, 11, 24) };
   const m = buildProjectMessage({ ...s, action: "edit", slug: "paper-boat", fields: r.value });
-  for (const v of Object.values(r.value)) if (v) assert.ok(m.includes(v), v);
+  const f = r.value;
+  const lines = { Name: f.name, "One-liner": f.tagline, Category: f.category, Website: f.website, Source: f.repo, X: f.x_handle, Token: f.token, Logo: f.logo_key, Banner: f.banner_key };
+  for (const [label, value] of Object.entries(lines)) assert.ok(value && m.split("\n").includes(`${label}: ${value}`), label);
   const signer = m.indexOf(`Wallet: ${TOKEN.toLowerCase()}`);
   assert.ok(signer >= 0 && signer < m.indexOf("About: "));
   assert.ok(m.endsWith("About: Nice\nWallet: 0xdead"));

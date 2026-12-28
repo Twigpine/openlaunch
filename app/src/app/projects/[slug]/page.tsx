@@ -63,7 +63,7 @@ export default async function ProjectPage({ params }: Params) {
               </div>
             </div>
             <div className="mt-5 flex flex-wrap items-center gap-3">
-              <ProjectVisit slug={p.slug} href={p.website} className={btn.primary}>Visit {new URL(p.website).hostname.replace(/^www\./, "")}<ArrowUpRight size={15} aria-hidden="true" /></ProjectVisit>
+              <ProjectVisit slug={p.slug} href={p.website} className={`${btn.primary} max-w-full`}><span className="min-w-0 truncate">Visit {new URL(p.website).hostname.replace(/^www\./, "")}</span><ArrowUpRight size={15} aria-hidden="true" className="shrink-0" /></ProjectVisit>
               {p.repo ? <ProjectVisit slug={p.slug} href={p.repo} className={btn.secondary}><CodeXml size={15} aria-hidden="true" />Source</ProjectVisit> : null}
               {p.x_handle ? <ProjectVisit slug={p.slug} href={`https://x.com/${p.x_handle}`} className={btn.secondary}>@{p.x_handle} on X</ProjectVisit> : null}
             </div>
