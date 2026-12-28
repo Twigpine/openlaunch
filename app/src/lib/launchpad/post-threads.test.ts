@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { COMMENTS_PAGE, clearDraft, draftKey, emptyCommentsText, groupReplies, initialPostsLoadState, loadCommentDraft, nextPostsLoadState, resolveReplyTarget, sameSubmittedDraft, saveDraft, shouldIgnoreLoad, visibleTopIds } from "./post-threads.ts";
+import { COMMENTS_PAGE, clearDraft, clearSubmittedDraft, draftKey, emptyCommentsText, groupReplies, initialPostsLoadState, loadCommentDraft, nextPostsLoadState, resolveReplyTarget, sameSubmittedDraft, saveDraft, shouldIgnoreLoad, visibleTopIds } from "./post-threads.ts";
 import type { PostRow } from "./postsServer.ts";
 
 const post = (id: number, parent_id: number | null): PostRow => ({ id, chain: "base", token: "0xtoken", wallet: "0xwallet", parent_id, body: `body ${id}`, tag: null, created_at: "2026-01-01T00:00:00.000Z", reports: 0, hidden: false });
@@ -133,6 +133,26 @@ test("nextPostsLoadState keeps a restored reply pending with Retry after 503/net
 
   // Abort/stale completion leaves failure state untouched (no error wipe, no phantom load).
   assert.equal(nextPostsLoadState(after503, { kind: "ignored" }), after503, "ignored outcomes return prev state");
+});
+
+test("a post clears its own saved draft, never a newer one from another tab", () => {
+  withMemoryStorage();
+  try {
+    const sent = { body: " first ", parentId: 42 };
+    saveDraft("base", "0xabc", "second, from another tab", 42);
+    clearSubmittedDraft("base", "0xabc", sent);
+    assert.deepEqual(loadCommentDraft("base", "0xabc"), { body: "second, from another tab", parentId: 42 });
+
+    saveDraft("base", "0xabc", sent.body, null);
+    clearSubmittedDraft("base", "0xabc", sent);
+    assert.equal(loadCommentDraft("base", "0xabc").body, sent.body, "the same text to another place is another draft");
+
+    saveDraft("base", "0xabc", sent.body, sent.parentId);
+    clearSubmittedDraft("base", "0xabc", sent);
+    assert.deepEqual(loadCommentDraft("base", "0xabc"), { body: "", parentId: null });
+  } finally {
+    withoutStorage();
+  }
 });
 
 test("an empty list says there are no comments only once a load has finished", () => {

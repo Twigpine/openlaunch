@@ -97,6 +97,11 @@ export function sameSubmittedDraft(current: CommentDraft, submitted: CommentDraf
   return current.body === submitted.body && current.parentId === submitted.parentId;
 }
 
+/** After a post: drop the saved draft only if it is still the one that was sent. Another tab may have saved a newer one. */
+export function clearSubmittedDraft(chain: string, token: string, submitted: CommentDraft): void {
+  if (sameSubmittedDraft(loadCommentDraft(chain, token), submitted)) clearDraft(chain, token);
+}
+
 /**
  * Resolve a restored reply target against the loaded posts.
  *

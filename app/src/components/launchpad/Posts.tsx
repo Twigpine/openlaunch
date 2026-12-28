@@ -11,7 +11,7 @@ import { useLive } from "./LiveProvider";
 import { toast } from "./TxToasts";
 import { btn } from "@/components/ui";
 import { buildModMessage, buildPostMessage, buildReportMessage, POST_MAX, REPORT_REASONS, validateBody, type ReportReason } from "@/lib/launchpad/posts";
-import { COMMENTS_PAGE, clearDraft, emptyCommentsText, groupReplies, initialPostsLoadState, loadCommentDraft, nextPostsLoadState, resolveReplyTarget, sameSubmittedDraft, saveDraft, shouldIgnoreLoad, visibleTopIds, type CommentDraft } from "@/lib/launchpad/post-threads";
+import { COMMENTS_PAGE, clearSubmittedDraft, emptyCommentsText, groupReplies, initialPostsLoadState, loadCommentDraft, nextPostsLoadState, resolveReplyTarget, sameSubmittedDraft, saveDraft, shouldIgnoreLoad, visibleTopIds, type CommentDraft } from "@/lib/launchpad/post-threads";
 import type { PostRow } from "@/lib/launchpad/postsServer";
 import { ago, nowMs } from "@/lib/launchpad/time";
 import { CHAINS, CHAIN_SHORT, shortAddr, type ChainKey } from "@/lib/chainPublic";
@@ -183,8 +183,9 @@ export default function TokenComments({ chain, token, symbol, launcher, embedded
         composer.current = { body: "", parentId: null };
         setBody("");
         setReplyTo(null);
-        clearDraft(chain, token);
       }
+      // The saved copy is judged on its own: another tab may have replaced it meanwhile.
+      clearSubmittedDraft(chain, token, submittedDraft);
     } catch (e) {
       setErr(friendlyError(e));
     } finally {
