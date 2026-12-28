@@ -142,6 +142,12 @@ export type PostsLoadState = { postsLoaded: boolean; loadError: string | null };
 
 export const initialPostsLoadState: PostsLoadState = { postsLoaded: false, loadError: null };
 
+/** What an empty comment list says: "none yet" is a claim only a finished load can make. A failure has its own line and Retry. */
+export function emptyCommentsText({ postsLoaded, loadError }: PostsLoadState): string {
+  if (postsLoaded) return "No comments yet.";
+  return loadError ? "Comments did not load." : "Loading comments…";
+}
+
 export type PostsLoadOutcome =
   | { kind: "ok" }
   | { kind: "http-error"; status: number }

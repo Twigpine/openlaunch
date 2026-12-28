@@ -11,7 +11,7 @@ import { useLive } from "./LiveProvider";
 import { toast } from "./TxToasts";
 import { btn } from "@/components/ui";
 import { buildModMessage, buildPostMessage, buildReportMessage, POST_MAX, REPORT_REASONS, validateBody, type ReportReason } from "@/lib/launchpad/posts";
-import { COMMENTS_PAGE, clearDraft, groupReplies, initialPostsLoadState, loadCommentDraft, nextPostsLoadState, resolveReplyTarget, sameSubmittedDraft, saveDraft, shouldIgnoreLoad, visibleTopIds, type CommentDraft } from "@/lib/launchpad/post-threads";
+import { COMMENTS_PAGE, clearDraft, emptyCommentsText, groupReplies, initialPostsLoadState, loadCommentDraft, nextPostsLoadState, resolveReplyTarget, sameSubmittedDraft, saveDraft, shouldIgnoreLoad, visibleTopIds, type CommentDraft } from "@/lib/launchpad/post-threads";
 import type { PostRow } from "@/lib/launchpad/postsServer";
 import { ago, nowMs } from "@/lib/launchpad/time";
 import { CHAINS, CHAIN_SHORT, shortAddr, type ChainKey } from "@/lib/chainPublic";
@@ -313,7 +313,7 @@ export default function TokenComments({ chain, token, symbol, launcher, embedded
       </div>
 
       <ul className="divide-y divide-line">
-        {top.length === 0 ? <li className="px-4 py-8 text-center text-sm text-muted">No comments yet.</li> : null}
+        {top.length === 0 ? <li className="px-4 py-8 text-center text-sm text-muted">{emptyCommentsText({ postsLoaded, loadError })}</li> : null}
         {visibleTop.map((p) => {
           const thread = repliesById.get(p.id) ?? [];
           return (
