@@ -5,6 +5,7 @@ import { CHAIN_KEYS, CHAIN_LABELS, CHAINS, explorerAddress } from "@/lib/chainPu
 import { hasChainPage, launchpad } from "@/lib/launchpad/config";
 import { chainLandingPath } from "@/lib/chainLanding";
 import { APP_VERSION, releaseUrl } from "@/lib/version";
+import { projectsMode } from "@/lib/projects/switch";
 import Mark from "./launchpad/Mark";
 import styles from "./Footer.module.css";
 
@@ -41,7 +42,7 @@ export default function Footer() {
           </div>
 
           <nav className={styles.navigation} aria-label="Footer navigation">
-            <LinkGroup title="Explore" links={EXPLORE} />
+            <LinkGroup title="Explore" links={projectsMode() === "on" ? [...EXPLORE, { href: "/projects", label: "Projects" }] : EXPLORE} />
             <LinkGroup title="Build & connect" links={BUILD} />
           </nav>
         </div>

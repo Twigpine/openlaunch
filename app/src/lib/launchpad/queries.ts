@@ -421,7 +421,9 @@ export async function listLaunchesPage(opts: ListOpts = {}): Promise<ListPage> {
     const shaped = rows.map((r) => shape(r, ethUsd, prices));
     return { items: shaped.slice(0, limit), hasMore: shaped.length > limit };
   }
-  const newest = db`l.block_time DESC, l.chain_id DESC, l.block_number DESC`;
+  // one wallet's launches are read to the last page (projects/launches.ts): the token settles a tie inside a block, so no
+  // page skips one. The site's own lists keep the order their index serves.
+  const newest = db`l.block_time DESC, l.chain_id DESC, l.block_number DESC${opts.launcher ? db`, l.token` : db``}`;
   if (sort === "live") {
     const { ctes, source } = mcapFilteredSource(db, { where, quoteDecimals: qd, quoteUsd: mcapUsdPerUnit, mode, select: SELECT });
     const rows = await db<(Raw & McapColumns)[]>`

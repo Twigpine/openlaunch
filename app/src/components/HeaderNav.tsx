@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
-import { ArrowUpRight, BookOpen, Bot, ChartCandlestick, ChevronRight, Menu, MessagesSquare, Rocket, Search, X } from "lucide-react";
+import { ArrowUpRight, Blocks, BookOpen, Bot, ChartCandlestick, ChevronRight, Menu, MessagesSquare, Rocket, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { isTypingTarget } from "@/lib/command-palette";
 import { heroCtaOnScreen, subscribeHeroCta } from "@/lib/hero-cta";
@@ -26,6 +26,11 @@ const NAV = [
   // /me is reached from the wallet menu ("Your workspace") and the footer ("Your dashboard")
 ];
 
+/** Listed only while the PROJECTS switch is on (the server says so), right after Posts. */
+const PROJECTS_LINK = { href: "/projects", label: "Projects", hint: "What builders are working on", icon: Blocks };
+const NAV_WITH_PROJECTS = [...NAV.slice(0, 2), PROJECTS_LINK, ...NAV.slice(2)];
+type Nav = typeof NAV;
+
 type Pulse = { visits: number; online: number };
 
 /** The glass the strip turns into while it floats: translucent card, a hairline of light on top, a soft drop shadow. */
@@ -39,7 +44,8 @@ const FLOATING = "bg-card/80 shadow-[inset_0_1px_0_rgb(255_255_255/0.06),var(--s
  * is how the strip knows to drop the wordmark and shorten the CTA when it is
  * floating and has ~800px to work with.
  */
-export default function HeaderNav({ pulse }: { pulse: Pulse }) {
+export default function HeaderNav({ pulse, projects = false }: { pulse: Pulse; projects?: boolean }) {
+  const nav = projects ? NAV_WITH_PROJECTS : NAV;
   const pathname = usePathname();
   const isActive = (href: string) => (href === "/" ? pathname === "/" || pathname.startsWith("/t/") : pathname.startsWith(href));
   const heroCtaOnScreen = useHeroCtaOnScreen(pathname);
@@ -50,11 +56,11 @@ export default function HeaderNav({ pulse }: { pulse: Pulse }) {
   return (
     <BridgeProvider><MotionConfig reducedMotion="user">
       <Navbar className="top-0">
-        <Desktop pulse={pulse} isActive={isActive} quietCta={heroCtaOnScreen} onSearch={openSearch} />
-        <Mobile key={pathname} pulse={pulse} isActive={isActive} onSearch={openSearch} />
+        <Desktop nav={nav} pulse={pulse} isActive={isActive} quietCta={heroCtaOnScreen} onSearch={openSearch} />
+        <Mobile key={pathname} nav={nav} pulse={pulse} isActive={isActive} onSearch={openSearch} />
       </Navbar>
       {/* outside Navbar: it injects `visible` into its direct children */}
-      <CommandPalette open={searchOpen} onOpenChange={setSearchOpen} />
+      <CommandPalette open={searchOpen} onOpenChange={setSearchOpen} projects={projects} />
     </MotionConfig></BridgeProvider>
   );
 }
@@ -121,7 +127,7 @@ function useHeroCtaOnScreen(pathname: string) {
 
 // ── desktop ──────────────────────────────────────────────────────────────────
 
-function Desktop({ visible = false, pulse, isActive, quietCta, onSearch }: { visible?: boolean; pulse: Pulse; isActive: (href: string) => boolean; quietCta: boolean; onSearch: () => void }) {
+function Desktop({ nav, visible = false, pulse, isActive, quietCta, onSearch }: { nav: Nav; visible?: boolean; pulse: Pulse; isActive: (href: string) => boolean; quietCta: boolean; onSearch: () => void }) {
   return (
     <NavBody
       visible={visible}
@@ -131,7 +137,8 @@ function Desktop({ visible = false, pulse, isActive, quietCta, onSearch }: { vis
         // (--page-max and --page-pad in globals.css). Floating: a glass pill
         // over the content. The shell animates the width and corner radius together.
         visible
-          ? `max-w-6xl px-2.5 ${FLOATING}`
+          ? // the shell's 800px pill holds four links; a fifth needs 60px more (it still fits the 1024px desktop breakpoint)
+            `max-w-6xl px-2.5 ${nav.length > NAV.length ? "min-w-[860px]!" : ""} ${FLOATING}`
           : "max-w-none border-x-0 border-t-0 px-[max(var(--page-pad),calc((100vw_-_var(--page-max))/2_+_var(--page-pad)))] bg-paper dark:bg-paper",
       )}
     >
@@ -148,7 +155,7 @@ function Desktop({ visible = false, pulse, isActive, quietCta, onSearch }: { vis
         </div>
       ) : null}
 
-      <NavLinks isActive={isActive} compact={visible} />
+      <NavLinks nav={nav} isActive={isActive} compact={visible} />
 
       <div className="relative z-20 ml-auto flex items-center gap-2">
         {/* icons only, resting or floating: the strip's room is fixed (the page column at rest, the 800px pill), and a
@@ -161,7 +168,7 @@ function Desktop({ visible = false, pulse, isActive, quietCta, onSearch }: { vis
         </Rail>
         <ConnectButton />
         {/* while the hero's CTA is on screen it owns the one filled blue; this one fills in once that has scrolled away */}
-        <LaunchCta compact={visible} quiet={quietCta} />
+        <LaunchCta compact={visible} short={nav.length > NAV.length} quiet={quietCta} />
       </div>
     </NavBody>
   );
@@ -173,13 +180,13 @@ function Desktop({ visible = false, pulse, isActive, quietCta, onSearch }: { vis
  * it glides to the new link when you navigate. A fainter pill follows the pointer
  * between the other links. Under reduced motion both simply appear.
  */
-function NavLinks({ isActive, compact = false }: { isActive: (href: string) => boolean; compact?: boolean }) {
+function NavLinks({ nav, isActive, compact = false }: { nav: Nav; isActive: (href: string) => boolean; compact?: boolean }) {
   const [hovered, setHovered] = useState<number | null>(null);
   const reduced = useReducedMotion();
   const glide = reduced ? { duration: 0 } : ({ type: "spring", stiffness: 420, damping: 34 } as const);
   return (
     <nav aria-label="Primary" onMouseLeave={() => setHovered(null)} className="mx-auto hidden items-center gap-0.5 px-2 lg:flex">
-      {NAV.map((n, i) => {
+      {nav.map((n, i) => {
         const active = isActive(n.href);
         return (
           <Link
@@ -189,7 +196,7 @@ function NavLinks({ isActive, compact = false }: { isActive: (href: string) => b
             onFocus={() => setHovered(i)}
             onBlur={() => setHovered(null)}
             aria-current={active ? "page" : undefined}
-            className={cn("relative h-9 inline-flex items-center rounded-full text-sm font-medium whitespace-nowrap transition-colors", compact ? "px-2.5" : "px-3.5", active ? "text-ink" : "text-body hover:text-ink")}
+            className={cn("relative h-9 inline-flex items-center rounded-full text-sm font-medium whitespace-nowrap transition-colors", compact ? (nav.length > NAV.length ? "px-2" : "px-2.5") : nav.length > NAV.length ? "px-2.5" : "px-3.5", active ? "text-ink" : "text-body hover:text-ink")}
           >
             {hovered === i && !active ? <motion.span layoutId="nav-hover" transition={glide} className="absolute inset-0 rounded-full bg-line/60" /> : null}
             {active ? (
@@ -208,10 +215,10 @@ function NavLinks({ isActive, compact = false }: { isActive: (href: string) => b
 
 /**
  * The one filled control in the header. Shortens to "Launch" while the strip
- * is floating; `quiet` drops it to the hairline-utility recipe when another
+ * is floating, or `short` when the Projects link takes that room; `quiet` drops it to the hairline-utility recipe when another
  * filled blue already owns the screen (the home hero at rest).
  */
-function LaunchCta({ compact = false, block = false, quiet = false, onNavigate }: { compact?: boolean; block?: boolean; quiet?: boolean; onNavigate?: () => void }) {
+function LaunchCta({ compact = false, short = false, block = false, quiet = false, onNavigate }: { compact?: boolean; short?: boolean; block?: boolean; quiet?: boolean; onNavigate?: () => void }) {
   return (
     <Link
       href="/launch"
@@ -226,7 +233,7 @@ function LaunchCta({ compact = false, block = false, quiet = false, onNavigate }
     >
       <Rocket size={14} strokeWidth={2.2} aria-hidden="true" className="shrink-0 transition-transform duration-300 ease-out group-hover:translate-x-px group-hover:-translate-y-px group-hover:-rotate-12 motion-reduce:transition-none" />
       {/* at lg (1024–1279) the rest-state strip has no room for the long label beside five links; the phone menu has the whole width */}
-      {compact ? (
+      {compact || short ? (
         "Launch"
       ) : block ? (
         "Launch a token"
@@ -280,7 +287,7 @@ function useScrollLock(locked: boolean) {
 
 const mobileTool = "h-9 w-9 inline-flex items-center justify-center rounded-full text-ink transition-colors hover:bg-line motion-reduce:transition-none";
 
-function Mobile({ visible = false, pulse, isActive, onSearch }: { visible?: boolean; pulse: Pulse; isActive: (href: string) => boolean; onSearch: () => void }) {
+function Mobile({ nav, visible = false, pulse, isActive, onSearch }: { nav: Nav; visible?: boolean; pulse: Pulse; isActive: (href: string) => boolean; onSearch: () => void }) {
   const [open, setOpen] = useState(false);
   // MotionConfig's reducedMotion only drops transforms, so the fades below are zeroed by hand, as the menu card's are
   const reduced = useReducedMotion();
@@ -342,7 +349,7 @@ function Mobile({ visible = false, pulse, isActive, onSearch }: { visible?: bool
         {/* a card of its own just under the strip, so it reads the same whether the strip rests or floats */}
         <MobileNavMenu isOpen={open} onClose={dismissMenu} className={cn("top-[calc(100%+0.5rem)] gap-0 rounded-3xl border border-line bg-raised p-2 shadow-dialog", visible ? "inset-x-0" : "inset-x-3")}>
           <div id="mobile-menu" className="flex w-full flex-col">
-            {NAV.map((n, i) => {
+            {nav.map((n, i) => {
               const active = isActive(n.href);
               const Icon = n.icon;
               return (

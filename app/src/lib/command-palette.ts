@@ -62,15 +62,18 @@ export const EARN_PAGE = { id: "page:earn", label: "Earn on idle USDC", href: "/
 /** Listed only while the Boost switch is on (the live poll says so); it lands on the home page's Boosted lane. */
 export const BOOST_PAGE = { id: "page:boosted", label: "Boosted tokens", href: "/#boosted", keywords: "boost boosted twig burn lane dead" } as const;
 
+/** Listed only while the PROJECTS switch is on. */
+export const PROJECTS_PAGE = { id: "page:projects", label: "Projects", href: "/projects", keywords: "directory builders apps tools discover submit list" } as const;
+
 /**
  * Results in reading order: tokens first (search hits, or what is trending before anything is
  * typed), then pages, then actions. Empty groups are dropped.
  */
-export function buildPaletteGroups({ query, tokens, trending, theme, earn = false, boost = false }: { query: string; tokens: PaletteToken[]; trending: PaletteToken[]; theme: "light" | "dark"; earn?: boolean; boost?: boolean }): PaletteGroup[] {
+export function buildPaletteGroups({ query, tokens, trending, theme, earn = false, boost = false, projects = false }: { query: string; tokens: PaletteToken[]; trending: PaletteToken[]; theme: "light" | "dark"; earn?: boolean; boost?: boolean; projects?: boolean }): PaletteGroup[] {
   const q = query.trim();
   const tokenList = q ? (isSearchableQuery(q) ? tokens : []) : trending;
   const tokenItems: PaletteItem[] = tokenList.map((t) => ({ kind: "token", id: `token:${t.chain}:${t.token}`, label: t.name, token: t }));
-  const pages: PaletteItem[] = [...PALETTE_PAGES, ...(earn ? [EARN_PAGE] : []), ...(boost ? [BOOST_PAGE] : [])].filter((p) => !q || matchesQuery(q, `${p.label} ${p.keywords}`)).map((p) => ({ kind: "page", ...p }));
+  const pages: PaletteItem[] = [...PALETTE_PAGES, ...(earn ? [EARN_PAGE] : []), ...(boost ? [BOOST_PAGE] : []), ...(projects ? [PROJECTS_PAGE] : [])].filter((p) => !q || matchesQuery(q, `${p.label} ${p.keywords}`)).map((p) => ({ kind: "page", ...p }));
   const next = theme === "dark" ? "light" : "dark";
   const actions: PaletteItem[] = [
     { kind: "action" as const, id: "action:bridge", label: "Bridge funds between chains", action: "bridge" as const, keywords: "bridge relay move deposit base robinhood arc" },

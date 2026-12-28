@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { clampLimit, clampOffset, newestFirst, splitPage } from "./paging.ts";
+import { MAX_OFFSET, clampLimit, clampOffset, newestFirst, splitPage } from "./paging.ts";
 
 test("clampLimit / clampOffset", () => {
   assert.equal(clampLimit("abc"), 40);
@@ -9,6 +9,8 @@ test("clampLimit / clampOffset", () => {
   assert.equal(clampLimit("25"), 25);
   assert.equal(clampOffset(-5), 0);
   assert.equal(clampOffset("80"), 80);
+  assert.equal(clampOffset("100060"), 100_060, "a deep page is that page, never an earlier one again");
+  assert.equal(clampOffset("1e300"), MAX_OFFSET);
 });
 
 test("splitPage reports hasMore from the extra row", () => {

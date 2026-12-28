@@ -9,10 +9,12 @@ export function clampLimit(v: unknown, fallback = PAGE_SIZE): number {
   if (!Number.isFinite(n) || n < 1) return fallback;
   return Math.min(MAX_LIMIT, Math.trunc(n));
 }
+/** An offset past every row asks for an empty page. The bound only keeps it a number Postgres takes, far above any table here. */
+export const MAX_OFFSET = 1_000_000_000;
 export function clampOffset(v: unknown): number {
   const n = Number(v);
   if (!Number.isFinite(n) || n < 0) return 0;
-  return Math.min(100_000, Math.trunc(n));
+  return Math.min(MAX_OFFSET, Math.trunc(n));
 }
 /** Fetch one extra row to learn whether a next page exists without a COUNT(*). */
 export function splitPage<T>(rows: T[], limit: number): { items: T[]; hasMore: boolean } {

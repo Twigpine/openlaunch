@@ -27,6 +27,15 @@ test("the desktop tools stay icons so the Launch button fits the strip", () => {
   assert.match(navbar, /style=\{mobile \? undefined : \{ minWidth: 800 \}\}/);
 });
 
+test("the Projects link shows only while the directory is open, and the strip makes room for it", () => {
+  const server = readFileSync(new URL("./Header.tsx", import.meta.url), "utf8");
+  assert.match(server, /projects=\{projectsMode\(\) === "on"\}/);
+  assert.match(header, /const nav = projects \? NAV_WITH_PROJECTS : NAV;/);
+  // measured in a browser at 1024 to 1536px, resting and floating: no spill past the strip
+  assert.match(header, /nav\.length > NAV\.length \? "min-w-\[860px\]!" : ""/);
+  assert.match(header, /short=\{nav\.length > NAV\.length\}/);
+});
+
 test("Escape dismisses only an unconsumed menu event and returns focus to its toggle", () => {
   assert.match(navbar, /event\.key === "Escape" && !event\.defaultPrevented/);
   assert.match(navbar, /event\.preventDefault\(\);\s+onClose\(\)/);
