@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.3.0](https://github.com/Twigpine/openlaunch/compare/v1.2.0...v1.3.0) (2026-12-28)
+
+
+### Features
+
+* **projects:** add a project directory with views and clicks ([#175](https://github.com/Twigpine/openlaunch/issues/175)) ([7da6e88](https://github.com/Twigpine/openlaunch/commit/7da6e885bcbb781b5c8354885fbb092a7dddc105))
+
+
+### Performance
+
+* **posts:** memoised replies, paginated comments, persistent drafts ([#31](https://github.com/Twigpine/openlaunch/issues/31)) ([4a83716](https://github.com/Twigpine/openlaunch/commit/4a837167f62b6af6f4a753e6be8bd265df27c5fe))
+
 ## [1.2.0](https://github.com/Twigpine/openlaunch/compare/v1.1.2...v1.2.0) (2026-12-23)
 
 
